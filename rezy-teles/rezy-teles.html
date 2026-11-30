@@ -43,6 +43,8 @@
 .task-row .chip[disabled]{ opacity:0.45; cursor:not-allowed; }
 .task-row .chip[disabled]:hover{ border-color:var(--line); }
 .zadani{ font-size:0.98rem !important; }
+.zadani-note{ font-size:0.84rem !important; color:var(--ink-soft); border-left:3px solid var(--focus); padding-left:10px; }
+.lbl.aux{ fill:var(--ink-soft) !important; }
 
 /* ---------- rozvržení ---------- */
 .layout{
@@ -188,7 +190,8 @@
   <div class="panel">
     <div class="panel-title">Úloha</div>
     <div class="task-row" id="task-row" role="group" aria-label="Výběr úlohy"></div>
-    <p class="zadani"><b>1.</b> Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(KLM\), kde \(K\) náleží polopřímce \(AB\), \(|KA| = \tfrac{3}{2}|AB|\), \(L\) leží na polopřímce \(AE\), \(|AL| = \tfrac{3}{2}|AE|\) a \(M\) náleží polopřímce \(FG\), \(|MF| = \tfrac{3}{2}|FG|\).</p>
+    <p class="zadani" id="zadani"></p>
+    <p class="zadani-note" id="zadani-note" hidden></p>
   </div>
 
   <div class="layout">
@@ -200,9 +203,9 @@
       </div>
 
       <div class="figure paper" id="figure">
-        <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Obrázek krychle s konstrukcí řezu"></svg>
+        <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Obrázek tělesa s konstrukcí řezu"></svg>
         <button class="btn reset" id="btn-reset" type="button" hidden>Výchozí pohled</button>
-        <div class="hint-overlay" id="drag-hint" hidden>Táhnutím myší (prstem) krychli otočíte</div>
+        <div class="hint-overlay" id="drag-hint" hidden>Táhnutím myší (prstem) těleso otočíte</div>
       </div>
 
       <div class="controls">
@@ -230,12 +233,13 @@
     <div class="panel">
       <div class="panel-title">Postup konstrukce</div>
       <ol class="stepper" id="steps"></ol>
-      <p class="note-small">Klávesy ← a → přepínají kroky. Na papíře je krychle ve volném rovnoběžném promítání (ubíhající hrany pod úhlem 45° a zkrácené na polovinu).</p>
+      <p class="note-small">Klávesy ← a → přepínají kroky. Na papíře je těleso ve volném rovnoběžném promítání (ubíhající hrany pod úhlem 45° a zkrácené na polovinu).</p>
     </div>
 
     <div class="panel">
       <div class="panel-title">Zápis konstrukce</div>
       <ol class="zapis" id="zapis"></ol>
+      <p class="zapis-empty" id="zapis-empty">Zápis začíná v dalším kroku.</p>
     </div>
     </div>
 
@@ -249,8 +253,7 @@
   'use strict';
 
   /* =====================================================================
-     GEOMETRIE (krychle o hraně 1, A je počátek, AB = osa x, AD = osa y,
-     AE = osa z)
+     VEKTOROVÉ POMŮCKY
      ===================================================================== */
   function add(a,b){ return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
   function sub(a,b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
@@ -267,125 +270,697 @@
     return lerp(p1,p2,t);
   }
 
-  var V = {
-    A:[0,0,0], B:[1,0,0], C:[1,1,0], D:[0,1,0],
-    E:[0,0,1], F:[1,0,1], G:[1,1,1], H:[0,1,1]
-  };
-  V.K = lerp(V.A, V.B, 1.5);          // |AK| = 3/2 |AB|
-  V.L = lerp(V.A, V.E, 1.5);          // |AL| = 3/2 |AE|
-  V.M = lerp(V.F, V.G, 1.5);          // |FM| = 3/2 |FG|
-  V.P = meet(V.K, V.L, V.B, V.F);     // KL ∩ BF
-  V.Q = meet(V.K, V.L, V.E, V.F);     // KL ∩ EF
-  V.R = meet(V.Q, V.M, V.G, V.H);     // QM ∩ GH
-  V.S = meet(V.P, V.M, V.C, V.G);     // PM ∩ CG
+  var OBL_K = 0.5 * Math.SQRT1_2;   // volné rovnoběžné promítání: q = 1/2, ω = 45°
 
-  // kontrola nezávislým způsobem: rovina KLM má rovnici 3x − y + 3z = 4,5
+  /* =====================================================================
+     TĚLESA (hrana podstavy = 1, což na papíře odpovídá 4 cm)
+     ===================================================================== */
+  function prism(base, h){
+    var V = {};
+    'ABCD'.split('').forEach(function(n, i){ V[n] = [base[i][0], base[i][1], 0]; });
+    'EFGH'.split('').forEach(function(n, i){ V[n] = [base[i][0], base[i][1], h]; });
+    return {V:V, faces:[['A','B','F','E'], ['B','C','G','F'], ['C','D','H','G'],
+                        ['D','A','E','H'], ['A','B','C','D'], ['E','F','G','H']]};
+  }
+  function cube(){ return prism([[0,0],[1,0],[1,1],[0,1]], 1); }
+  function pyramid(h){
+    return {V:{A:[0,0,0], B:[1,0,0], C:[1,1,0], D:[0,1,0], V:[0.5,0.5,h]},
+            faces:[['A','B','C','D'], ['A','B','V'], ['B','C','V'], ['C','D','V'], ['D','A','V']]};
+  }
+
+  /* =====================================================================
+     STAVEBNICE ÚLOHY
+     Body se zadávají jménem, prvky konstrukce patří ke krokům 0, 1, 2, …
+     kind: 'given' (zadaná úsečka/polopřímka), 'proj' (promítací přímka),
+           'aux' (pomocná přímka), 'side' (strana řezu), 'point', 'fill'
+     role bodu: 'given', 'sec' (vrchol řezu), 'aux' (pomocný bod)
+     ===================================================================== */
+  function Task(solid){
+    this.V = solid.V;
+    this.P = {};
+    for(var k in solid.V) this.P[k] = solid.V[k].slice();
+    this.faces = solid.faces;
+    this.els = [];
+    this.nudge = {};
+  }
+  Task.prototype.pt = function(name, p){ this.P[name] = p; return p; };
+  Task.prototype.mid = function(a, b){ return lerp(this.P[a], this.P[b], 0.5); };
+  Task.prototype.at = function(a, b, t){ return lerp(this.P[a], this.P[b], t); };
+  // průsečík přímek ab a cd
+  Task.prototype.x = function(a, b, c, d){ var P = this.P; return meet(P[a], P[b], P[c], P[d]); };
+  // průsečík rovnoběžky vedené bodem p se směrem ab a přímky cd
+  Task.prototype.px = function(p, a, b, c, d){
+    var P = this.P; return meet(P[p], add(P[p], sub(P[b], P[a])), P[c], P[d]);
+  };
+  Task.prototype.point = function(s, name, role){ this.els.push({step:s, kind:'point', name:name, role:role}); };
+  Task.prototype.line = function(s, a, b, t0, t1){
+    var P = this.P;
+    this.els.push({step:s, kind:'aux', seg:[lerp(P[a], P[b], t0), lerp(P[a], P[b], t1)]});
+  };
+  Task.prototype.seg = function(s, a, b, kind){ this.els.push({step:s, kind:kind, seg:[this.P[a], this.P[b]]}); };
+  Task.prototype.side = function(s, a, b){ this.seg(s, a, b, 'side'); };
+  Task.prototype.fill = function(s, names){
+    var P = this.P; this.els.push({step:s, kind:'fill', poly:names.map(function(n){ return P[n]; })});
+  };
+
+  var TASKS = [];
+
+  /* ---------- 1 ---------- */
   (function(){
-    var bad = [];
-    ['K','L','M','P','Q','R','S'].forEach(function(k){
-      var p = V[k], f = 3*p[0] - p[1] + 3*p[2];
-      if(Math.abs(f - 4.5) > 1e-9) bad.push(k);
-    });
-    var exp = {P:[1,0,0.5], Q:[0.5,0,1], R:[5/6,1,1], S:[1,1,5/6]};
-    Object.keys(exp).forEach(function(k){
-      if(Math.max.apply(null, sub(V[k], exp[k]).map(Math.abs)) > 1e-9) bad.push(k + '(poloha)');
-    });
-    if(bad.length) console.error('Řezy těles: nesedí body', bad);
+    var t = new Task(cube());
+    t.id = '1';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(KLM\), kde \(K\) náleží polopřímce \(AB\), \(|KA| = \tfrac{3}{2}|AB|\), \(L\) leží na polopřímce \(AE\), \(|AL| = \tfrac{3}{2}|AE|\) a \(M\) náleží polopřímce \(FG\), \(|MF| = \tfrac{3}{2}|FG|\).`;
+    t.pt('K', t.at('A','B',1.5)); t.pt('L', t.at('A','E',1.5)); t.pt('M', t.at('F','G',1.5));
+    t.pt('P', t.x('K','L','B','F')); t.pt('Q', t.x('K','L','E','F'));
+    t.pt('R', t.x('Q','M','G','H')); t.pt('T', t.x('P','M','C','G'));
+    t.seg(0,'B','K','given'); t.seg(0,'E','L','given'); t.seg(0,'G','M','given');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'K','L',-0.14,1.14); t.side(1,'P','Q'); t.point(1,'P','sec'); t.point(1,'Q','sec');
+    t.line(2,'Q','M',-0.25,1.12); t.side(2,'Q','R'); t.point(2,'R','sec');
+    t.line(3,'P','M',-0.22,1.12); t.side(3,'P','T'); t.point(3,'T','sec');
+    t.side(4,'R','T');
+    t.fill(5,['P','Q','R','T']);
+    t.check = {plane:['K','L','M'], on:{P:'BF', Q:'EF', R:'GH', T:'CG'}, poly:['P','Q','R','T']};
+    t.nudge = {P:[16,4], Q:[-6,-14], R:[-4,-14], T:[14,8], K:[-14,14], L:[-18,-4], M:[12,-6]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>Bod \(K\) leží na polopřímce \(AB\) za bodem \(B\): \(|AK| = \tfrac32 a\), tedy \(|BK| = \tfrac12 a\). Stejně tak \(L\) leží na polopřímce \(AE\) za bodem \(E\) a \(M\) na polopřímce \(FG\) za bodem \(G\), vždy ve vzdálenosti \(\tfrac12 a\) za vrcholem.</p><p>Všechny tři body leží <b>vně krychle</b> — řez proto hledáme pomocí přímek v rovinách stěn.</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Body \(K\) i \(L\) leží v rovině přední stěny \(ABF\). Přímka \(KL\) je tedy průsečnicí roviny řezu s rovinou \(ABF\).</p><div class="formula">\(K, L \in ABF \;\Rightarrow\; P \in KL \cap BF,\quad Q \in KL \cap EF\)</div><p>Úsečka \(PQ\) je první strana řezu.</p>`},
+      {title:'Horní podstava EFGH', html:String.raw`<p>Bod \(M\) leží na přímce \(FG\), a tedy v rovině horní podstavy \(EFG\). V této rovině leží i bod \(Q\).</p><div class="formula">\(Q, M \in EFG \;\Rightarrow\; R \in QM \cap GH\)</div><p>Úsečka \(QR\) je další strana řezu.</p>`},
+      {title:'Pravá boční stěna BCGF', html:String.raw`<p>Přímka \(FG\) je současně hranou pravé boční stěny, proto \(M\) leží i v rovině \(BCG\). Leží v ní také bod \(P\), protože \(P \in BF\).</p><div class="formula">\(P, M \in BCG \;\Rightarrow\; T \in PM \cap CG\)</div><p>Úsečka \(PT\) je další strana řezu.</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Body \(R\) a \(T\) leží oba v rovině zadní stěny \(CDH\), stačí je spojit.</p><p><b>Kontrola:</b> stěny \(ABFE\) a \(CDHG\) jsou rovnoběžné, rovina řezu je proto protíná v rovnoběžných přímkách:</p><div class="formula">\(RT \parallel PQ\)</div><p>Zadní stěna je neviditelná, proto stranu \(RT\) rýsujeme čárkovaně.</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem krychle rovinou \(KLM\) je čtyřúhelník \(PQRT\). Protože \(PQ \parallel RT\), jde o <b>lichoběžník</b>.</p><div class="result-box"><p>\(P\) je střed hrany \(BF\), \(Q\) je střed hrany \(EF\),<br>\(|GR| : |RH| = 1 : 5\), \(\;|GT| : |TC| = 1 : 5\).</p></div><p class="note-small">Proč jsou \(P\), \(Q\) středy hran? Trojúhelník \(AKL\) je pravoúhlý rovnoramenný, takže i trojúhelník \(BKP\) je rovnoramenný a \(|BP| = |BK| = \tfrac12 a\). Poloha \(R\) plyne z podobnosti trojúhelníků v rovině \(EFG\): \(|GR| = \tfrac13 |FQ| = \tfrac16 a\).</p>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in {\mapsto}\!AB,\ |AK| = \tfrac32 |AB|`],
+      [0, String.raw`L;\ L \in {\mapsto}\!AE,\ |AL| = \tfrac32 |AE|`],
+      [0, String.raw`M;\ M \in {\mapsto}\!FG,\ |FM| = \tfrac32 |FG|`],
+      [1, String.raw`\overleftrightarrow{KL}`, 'v rovině ABF'],
+      [1, String.raw`P;\ P \in \overleftrightarrow{KL} \cap BF`],
+      [1, String.raw`Q;\ Q \in \overleftrightarrow{KL} \cap EF`],
+      [1, String.raw`PQ`, 'strana řezu'],
+      [2, String.raw`\overleftrightarrow{QM}`, 'v rovině EFG'],
+      [2, String.raw`R;\ R \in \overleftrightarrow{QM} \cap GH`],
+      [2, String.raw`QR`, 'strana řezu'],
+      [3, String.raw`\overleftrightarrow{PM}`, 'v rovině BCG'],
+      [3, String.raw`T;\ T \in \overleftrightarrow{PM} \cap CG`],
+      [3, String.raw`PT`, 'strana řezu'],
+      [4, String.raw`RT,\ RT \parallel PQ`, 'strana řezu'],
+      [5, String.raw`\text{čtyřúhelník } PQRT`, 'řez']
+    ];
+    TASKS.push(t);
   })();
 
-  var CUBE_EDGES = ['AB','BC','CD','DA','EF','FG','GH','HE','AE','BF','CG','DH'];
-  var FACES = [ // vrcholy stěn po obvodu
-    ['A','B','F','E'], ['B','C','G','F'], ['C','D','H','G'],
-    ['D','A','E','H'], ['A','B','C','D'], ['E','F','G','H']
-  ];
+  /* ---------- 2 ---------- */
+  (function(){
+    var t = new Task(pyramid(1.125));   // a = 4 cm, v = 4,5 cm jako v pracovním listu
+    t.id = '2';
+    t.solidName = 'jehlan';
+    t.zadani = String.raw`Je dán pravidelný čtyřboký jehlan \(ABCDV\). Sestrojte řez jehlanu rovinou \(KLM\), kde \(K\) náleží polopřímce \(DA\), \(|KD| = \tfrac{3}{2}|AD|\), \(L\) leží na polopřímce \(BC\), \(|BL| = \tfrac{3}{2}|BC|\) a \(M\) náleží úsečce \(S_{AB}V\), \(|MV| = \tfrac{1}{2}|S_{AB}V|\).`;
+    t.pt('K', t.at('D','A',1.5)); t.pt('L', t.at('B','C',1.5));
+    t.pt('S_AB', t.mid('A','B')); t.pt('M', t.mid('S_AB','V'));
+    t.pt('P', t.x('K','L','A','B')); t.pt('T', t.x('K','L','C','D'));
+    t.pt('Q', t.x('P','M','B','V')); t.pt('R', t.x('L','Q','C','V'));
+    t.seg(0,'A','K','given'); t.seg(0,'C','L','given'); t.seg(0,'S_AB','V','given');
+    t.point(0,'S_AB','aux');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'K','L',-0.12,1.12); t.side(1,'P','T'); t.point(1,'P','sec'); t.point(1,'T','sec');
+    t.line(2,'P','M',-0.5,1.9); t.side(2,'P','Q'); t.point(2,'Q','sec');
+    t.line(3,'L','Q',-0.1,1.25); t.side(3,'Q','R'); t.point(3,'R','sec');
+    t.side(4,'R','T');
+    t.fill(5,['P','Q','R','T']);
+    t.check = {plane:['K','L','M'], on:{P:'AB', Q:'BV', R:'CV', T:'CD'}, poly:['P','Q','R','T']};
+    t.nudge = {S_AB:[0,18], P:[-4,18], T:[14,-10], M:[-16,-4], Q:[16,2], R:[16,-4], K:[-14,12], L:[14,-6], V:[0,-16]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>Bod \(K\) leží na polopřímce \(DA\) za bodem \(A\): \(|DK| = \tfrac32 a\), tedy \(|AK| = \tfrac12 a\). Bod \(L\) leží na polopřímce \(BC\) za bodem \(C\), \(|CL| = \tfrac12 a\).</p><p>\(S_{AB}\) je střed hrany \(AB\) a bod \(M\) je střed úsečky \(S_{AB}V\). Úsečka \(S_{AB}V\) leží ve stěně \(ABV\), proto i \(M\) leží v této stěně.</p>`},
+      {title:'Podstava ABCD', html:String.raw`<p>Body \(K\) a \(L\) leží v rovině podstavy \(ABC\). Přímka \(KL\) protne hrany \(AB\) a \(CD\).</p><div class="formula">\(K, L \in ABC \;\Rightarrow\; P \in KL \cap AB,\quad T \in KL \cap CD\)</div><p>Úsečka \(PT\) je strana řezu. Podstava je při pohledu shora neviditelná, proto ji rýsujeme čárkovaně.</p>`},
+      {title:'Stěna ABV', html:String.raw`<p>Bod \(P\) leží na hraně \(AB\), bod \(M\) ve stěně \(ABV\).</p><div class="formula">\(P, M \in ABV \;\Rightarrow\; Q \in PM \cap BV\)</div><p>Úsečka \(PQ\) je strana řezu. Všimněte si: \(P\) je střed úsečky \(AS_{AB}\) a \(M\) je střed úsečky \(S_{AB}V\), takže \(PM\) je střední příčka trojúhelníku \(AS_{AB}V\) a \(PM \parallel AV\).</p>`},
+      {title:'Stěna BCV', html:String.raw`<p>Bod \(L\) leží na přímce \(BC\), a tedy v rovině stěny \(BCV\). Leží v ní i bod \(Q\).</p><div class="formula">\(L, Q \in BCV \;\Rightarrow\; R \in LQ \cap CV\)</div><p>Úsečka \(QR\) je strana řezu.</p>`},
+      {title:'Stěna CDV', html:String.raw`<p>Body \(R\) a \(T\) leží ve stěně \(CDV\), spojíme je. Stěna \(CDV\) je odvrácená, strana \(RT\) je tedy neviditelná.</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem jehlanu rovinou \(KLM\) je čtyřúhelník \(PQRT\).</p><div class="result-box"><p>\(|AP| : |PB| = 1 : 3\), \(\;|DT| : |TC| = 3 : 1\),<br>\(|BQ| : |QV| = 3 : 1\), \(\;R\) je střed hrany \(CV\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in {\mapsto}\!DA,\ |DK| = \tfrac32 |AD|`],
+      [0, String.raw`L;\ L \in {\mapsto}\!BC,\ |BL| = \tfrac32 |BC|`],
+      [0, String.raw`M;\ M \in S_{AB}V,\ |MV| = \tfrac12 |S_{AB}V|`],
+      [1, String.raw`\overleftrightarrow{KL}`, 'v rovině ABC'],
+      [1, String.raw`P;\ P \in \overleftrightarrow{KL} \cap AB`],
+      [1, String.raw`T;\ T \in \overleftrightarrow{KL} \cap CD`],
+      [1, String.raw`PT`, 'strana řezu'],
+      [2, String.raw`\overleftrightarrow{PM}`, 'v rovině ABV'],
+      [2, String.raw`Q;\ Q \in \overleftrightarrow{PM} \cap BV`],
+      [2, String.raw`PQ`, 'strana řezu'],
+      [3, String.raw`\overleftrightarrow{LQ}`, 'v rovině BCV'],
+      [3, String.raw`R;\ R \in \overleftrightarrow{LQ} \cap CV`],
+      [3, String.raw`QR`, 'strana řezu'],
+      [4, String.raw`RT`, 'strana řezu'],
+      [5, String.raw`\text{čtyřúhelník } PQRT`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 3 ---------- */
+  (function(){
+    var t = new Task(prism([[0,0],[1,0],[1,1],[0,1]], 1.25));   // a = 4 cm, v = 5 cm
+    t.id = '3';
+    t.solidName = 'hranol';
+    t.zadani = String.raw`Je dán pravidelný čtyřboký hranol \(ABCDEFGH\). Sestrojte řez rovinou \(KLM\).`;
+    t.zadaniNote = String.raw`Poloha bodů podle obrázku v pracovním listu (\(|AB| = 4\ \mathrm{cm}\), \(|AE| = 5\ \mathrm{cm}\)): \(K \in AE\), \(|AK| = 3{,}3\ \mathrm{cm}\); \(L\) leží v zadní stěně na úsečce \(S_{CD}S_{GH}\), \(|S_{GH}L| = 0{,}9\ \mathrm{cm}\); \(M \in CD\), \(|DM| = 2{,}9\ \mathrm{cm}\).`;
+    t.pt('S_CD', t.mid('C','D')); t.pt('S_GH', t.mid('G','H'));
+    t.pt('K', t.at('A','E',3.3/5)); t.pt('L', t.at('S_GH','S_CD',0.9/5)); t.pt('M', t.at('D','C',2.9/4));
+    t.pt('P', t.x('L','M','G','H'));
+    t.pt('Q', t.px('K','L','M','A','B'));
+    t.pt('R', t.px('P','Q','M','E','H'));
+    t.seg(0,'S_CD','S_GH','given'); t.point(0,'S_CD','aux'); t.point(0,'S_GH','aux');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'M','P',-0.18,1.35); t.side(1,'M','P'); t.point(1,'P','sec');
+    t.line(2,'K','Q',-0.45,1.3); t.side(2,'K','Q'); t.point(2,'Q','sec');
+    t.side(3,'Q','M');
+    t.line(4,'P','R',-0.3,1.35); t.side(4,'P','R'); t.point(4,'R','sec');
+    t.side(5,'R','K');
+    t.fill(6,['K','Q','M','P','R']);
+    t.check = {plane:['K','L','M'], on:{K:'AE', M:'CD', P:'GH', Q:'AB', R:'EH'}, poly:['K','Q','M','P','R']};
+    t.nudge = {S_CD:[2,16], S_GH:[22,-14], L:[14,-2], M:[10,14], P:[-12,-15], Q:[0,17], R:[-14,-12], K:[-16,0]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>Bod \(K\) leží na hraně \(AE\), bod \(M\) na hraně \(CD\). Bod \(L\) leží v zadní stěně \(CDHG\) na spojnici středů hran \(CD\) a \(GH\).</p><p>Body \(L\) a \(M\) tedy leží ve stejné stěně — tím začneme.</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<div class="formula">\(L, M \in CDH \;\Rightarrow\; P \in LM \cap GH\)</div><p>Úsečka \(MP\) je strana řezu. Zadní stěna je neviditelná, proto ji rýsujeme čárkovaně.</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Přední a zadní stěna jsou rovnoběžné, rovina řezu je protíná v rovnoběžných přímkách. Bodem \(K\) proto vedeme rovnoběžku \(p\) s přímkou \(LM\).</p><div class="formula">\(K \in p,\ p \parallel LM \;\Rightarrow\; Q \in p \cap AB\)</div><p>Úsečka \(KQ\) je strana řezu.</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<p>Body \(Q\) a \(M\) leží v rovině dolní podstavy, spojíme je (čárkovaně, podstava je neviditelná).</p>`},
+      {title:'Horní podstava EFGH', html:String.raw`<p>Podstavy jsou rovnoběžné. Bodem \(P\) vedeme rovnoběžku \(q\) se stranou \(QM\).</p><div class="formula">\(P \in q,\ q \parallel QM \;\Rightarrow\; R \in q \cap EH\)</div><p>Úsečka \(PR\) je strana řezu.</p>`},
+      {title:'Levá boční stěna ADHE', html:String.raw`<p>Body \(R\) a \(K\) leží v levé boční stěně, spojíme je. Stěna je neviditelná, strana \(RK\) je čárkovaně.</p>`},
+      {title:'Řez hranolu', html:String.raw`<p>Řezem hranolu rovinou \(KLM\) je pětiúhelník \(KQMPR\).</p><div class="result-box"><p>Pro kontrolu: \(|AQ| \doteq 0{,}72\ \mathrm{cm}\), \(|GP| \doteq 2{,}20\ \mathrm{cm}\), \(|ER| \doteq 0{,}69\ \mathrm{cm}\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in AE,\ |AK| = 3{,}3\ \mathrm{cm}`],
+      [0, String.raw`L;\ L \in S_{CD}S_{GH},\ |S_{GH}L| = 0{,}9\ \mathrm{cm}`],
+      [0, String.raw`M;\ M \in CD,\ |DM| = 2{,}9\ \mathrm{cm}`],
+      [1, String.raw`\overleftrightarrow{LM}`, 'v rovině CDH'],
+      [1, String.raw`P;\ P \in \overleftrightarrow{LM} \cap GH`],
+      [1, String.raw`MP`, 'strana řezu'],
+      [2, String.raw`p;\ K \in p,\ p \parallel LM`, 'v rovině ABF'],
+      [2, String.raw`Q;\ Q \in p \cap AB`],
+      [2, String.raw`KQ`, 'strana řezu'],
+      [3, String.raw`QM`, 'strana řezu'],
+      [4, String.raw`q;\ P \in q,\ q \parallel QM`, 'v rovině EFG'],
+      [4, String.raw`R;\ R \in q \cap EH`],
+      [4, String.raw`PR`, 'strana řezu'],
+      [5, String.raw`RK`, 'strana řezu'],
+      [6, String.raw`\text{pětiúhelník } KQMPR`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 4 ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '4';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(KLM\).`;
+    t.zadaniNote = String.raw`Poloha bodů podle obrázku v pracovním listu (\(a = 4\ \mathrm{cm}\)): \(K \in AE\), \(|AK| = 1{,}7\ \mathrm{cm}\); \(L \in CG\), \(|GL| = 1\ \mathrm{cm}\); \(M \in AB\), \(|AM| = 2{,}3\ \mathrm{cm}\).`;
+    t.pt('K', t.at('A','E',1.7/4)); t.pt('L', t.at('G','C',1/4)); t.pt('M', t.at('A','B',2.3/4));
+    t.pt('X', t.x('K','M','B','F'));
+    t.pt('P', t.x('X','L','B','C'));
+    t.pt('Q', t.px('L','K','M','G','H'));
+    t.pt('R', t.px('Q','M','P','E','H'));
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'K','X',-0.15,1.15); t.side(1,'K','M'); t.point(1,'X','aux');
+    t.line(2,'X','L',-0.12,1.12); t.side(2,'P','L'); t.point(2,'P','sec');
+    t.side(3,'M','P');
+    t.line(4,'L','Q',-0.6,1.5); t.side(4,'L','Q'); t.point(4,'Q','sec');
+    t.line(5,'Q','R',-0.25,1.25); t.side(5,'Q','R'); t.point(5,'R','sec');
+    t.side(6,'R','K');
+    t.fill(7,['K','M','P','L','Q','R']);
+    t.check = {plane:['K','L','M'], on:{K:'AE', L:'CG', M:'AB', P:'BC', Q:'GH', R:'EH'}, poly:['K','M','P','L','Q','R']};
+    t.nudge = {K:[-16,0], M:[-2,17], X:[16,4], P:[14,8], L:[15,2], Q:[2,-15], R:[-15,-10]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na hraně \(AE\), \(L\) na hraně \(CG\) a \(M\) na hraně \(AB\). Body \(K\) a \(M\) leží ve stejné stěně \(ABFE\).</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Úsečka \(KM\) je strana řezu. Přímku \(KM\) prodloužíme, až protne přímku \(BF\). Průsečík \(X\) leží v rovině přední stěny i v rovině pravé boční stěny.</p><div class="formula">\(K, M \in ABF \;\Rightarrow\; X \in KM \cap BF\)</div>`},
+      {title:'Pravá boční stěna BCGF', html:String.raw`<div class="formula">\(X, L \in BCG \;\Rightarrow\; P \in XL \cap BC\)</div><p>Úsečka \(PL\) je strana řezu.</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<p>Body \(M\) a \(P\) leží v dolní podstavě, spojíme je (čárkovaně).</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Zadní stěna je rovnoběžná s přední. Bodem \(L\) vedeme rovnoběžku \(q\) s přímkou \(KM\).</p><div class="formula">\(L \in q,\ q \parallel KM \;\Rightarrow\; Q \in q \cap GH\)</div><p>Úsečka \(LQ\) je strana řezu (čárkovaně).</p>`},
+      {title:'Horní podstava EFGH', html:String.raw`<p>Horní podstava je rovnoběžná s dolní. Bodem \(Q\) vedeme rovnoběžku \(r\) se stranou \(MP\).</p><div class="formula">\(Q \in r,\ r \parallel MP \;\Rightarrow\; R \in r \cap EH\)</div>`},
+      {title:'Levá boční stěna ADHE', html:String.raw`<p>Spojíme body \(R\) a \(K\) (čárkovaně).</p><p><b>Kontrola:</b> levá a pravá stěna jsou rovnoběžné, musí tedy platit \(RK \parallel PL\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem krychle rovinou \(KLM\) je šestiúhelník \(KMPLQR\).</p><div class="result-box"><p>Pro kontrolu: \(|BP| \doteq 1{,}18\ \mathrm{cm}\), \(|GQ| \doteq 1{,}35\ \mathrm{cm}\), \(|ER| \doteq 2{,}16\ \mathrm{cm}\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in AE,\ |AK| = 1{,}7\ \mathrm{cm}`],
+      [0, String.raw`L;\ L \in CG,\ |GL| = 1\ \mathrm{cm}`],
+      [0, String.raw`M;\ M \in AB,\ |AM| = 2{,}3\ \mathrm{cm}`],
+      [1, String.raw`KM`, 'strana řezu'],
+      [1, String.raw`X;\ X \in \overleftrightarrow{KM} \cap \overleftrightarrow{BF}`],
+      [2, String.raw`\overleftrightarrow{XL}`, 'v rovině BCG'],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XL} \cap BC`],
+      [2, String.raw`PL`, 'strana řezu'],
+      [3, String.raw`MP`, 'strana řezu'],
+      [4, String.raw`q;\ L \in q,\ q \parallel KM`, 'v rovině CDH'],
+      [4, String.raw`Q;\ Q \in q \cap GH`],
+      [4, String.raw`LQ`, 'strana řezu'],
+      [5, String.raw`r;\ Q \in r,\ r \parallel MP`, 'v rovině EFG'],
+      [5, String.raw`R;\ R \in r \cap EH`],
+      [5, String.raw`QR`, 'strana řezu'],
+      [6, String.raw`RK,\ RK \parallel PL`, 'strana řezu'],
+      [7, String.raw`\text{šestiúhelník } KMPLQR`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 5 a) ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '5a';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(S_{BF}S_{FG}S_{GH}\).`;
+    t.pt('S_BF', t.mid('B','F')); t.pt('S_FG', t.mid('F','G')); t.pt('S_GH', t.mid('G','H'));
+    t.pt('X', t.x('S_GH','S_FG','E','F'));
+    t.pt('P', t.x('X','S_BF','A','B'));
+    t.pt('Q', t.px('P','S_GH','S_FG','A','D'));
+    t.pt('R', t.px('Q','S_BF','S_FG','D','H'));
+    ['S_BF','S_FG','S_GH'].forEach(function(n){ t.point(0,n,'given'); });
+    t.side(1,'S_FG','S_GH'); t.side(1,'S_BF','S_FG');
+    t.line(2,'S_GH','X',-0.12,1.12); t.point(2,'X','aux');
+    t.line(2,'X','P',-0.1,1.3); t.side(2,'S_BF','P'); t.point(2,'P','sec');
+    t.line(3,'P','Q',-0.3,1.3); t.side(3,'P','Q'); t.point(3,'Q','sec');
+    t.line(4,'Q','R',-0.3,1.3); t.side(4,'Q','R'); t.point(4,'R','sec');
+    t.side(5,'R','S_GH');
+    t.fill(6,['P','S_BF','S_FG','S_GH','R','Q']);
+    t.check = {plane:['S_BF','S_FG','S_GH'], on:{P:'AB', Q:'AD', R:'DH'}, poly:['P','S_BF','S_FG','S_GH','R','Q']};
+    t.nudge = {S_BF:[22,4], S_FG:[24,6], S_GH:[0,-15], X:[12,-10], P:[0,17], Q:[-16,6], R:[-16,8]};
+    t.steps = [
+      {title:'Zadané body', html:String.raw`<p>Rovina řezu prochází středy hran \(BF\), \(FG\) a \(GH\).</p>`},
+      {title:'Horní podstava a pravá stěna', html:String.raw`<p>\(S_{FG}\) a \(S_{GH}\) leží v horní podstavě, \(S_{BF}\) a \(S_{FG}\) v pravé boční stěně. Obě úsečky jsou strany řezu.</p><div class="formula">\(S_{FG}S_{GH} \subset EFG,\quad S_{BF}S_{FG} \subset BCG\)</div>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Přímka \(S_{GH}S_{FG}\) leží v rovině horní podstavy a protne přímku \(EF\) v bodě \(X\). Ten leží i v rovině přední stěny, stejně jako \(S_{BF}\).</p><div class="formula">\(X \in \overleftrightarrow{S_{GH}S_{FG}} \cap \overleftrightarrow{EF};\quad X, S_{BF} \in ABF \;\Rightarrow\; P \in XS_{BF} \cap AB\)</div>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<p>Dolní podstava je rovnoběžná s horní: bodem \(P\) vedeme rovnoběžku s \(S_{FG}S_{GH}\).</p><div class="formula">\(P \in p,\ p \parallel S_{FG}S_{GH} \;\Rightarrow\; Q \in p \cap AD\)</div>`},
+      {title:'Levá boční stěna ADHE', html:String.raw`<p>Levá stěna je rovnoběžná s pravou: bodem \(Q\) vedeme rovnoběžku s \(S_{BF}S_{FG}\).</p><div class="formula">\(Q \in q,\ q \parallel S_{BF}S_{FG} \;\Rightarrow\; R \in q \cap DH\)</div>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Spojíme \(R\) a \(S_{GH}\). <b>Kontrola:</b> \(RS_{GH} \parallel S_{BF}P\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je šestiúhelník \(PS_{BF}S_{FG}S_{GH}RQ\). Body \(P\), \(Q\), \(R\) jsou středy hran \(AB\), \(AD\), \(DH\).</p><div class="result-box"><p>Všech šest stran je středními příčkami stěn o délce \(\tfrac{\sqrt2}{2}a\): řezem je <b>pravidelný šestiúhelník</b>.</p></div>`}
+    ];
+    t.zapis = [
+      [1, String.raw`S_{FG}S_{GH}`, 'strana řezu'],
+      [1, String.raw`S_{BF}S_{FG}`, 'strana řezu'],
+      [2, String.raw`X;\ X \in \overleftrightarrow{S_{GH}S_{FG}} \cap \overleftrightarrow{EF}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XS_{BF}} \cap AB`],
+      [2, String.raw`S_{BF}P`, 'strana řezu'],
+      [3, String.raw`p;\ P \in p,\ p \parallel S_{FG}S_{GH}`],
+      [3, String.raw`Q;\ Q \in p \cap AD`],
+      [3, String.raw`PQ`, 'strana řezu'],
+      [4, String.raw`q;\ Q \in q,\ q \parallel S_{BF}S_{FG}`],
+      [4, String.raw`R;\ R \in q \cap DH`],
+      [4, String.raw`QR`, 'strana řezu'],
+      [5, String.raw`RS_{GH}`, 'strana řezu'],
+      [6, String.raw`\text{šestiúhelník } PS_{BF}S_{FG}S_{GH}RQ`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 5 b) ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '5b';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(S_{AB}S_{BC}S_{DH}\).`;
+    t.pt('S_AB', t.mid('A','B')); t.pt('S_BC', t.mid('B','C')); t.pt('S_DH', t.mid('D','H'));
+    t.pt('X', t.x('S_AB','S_BC','A','D')); t.pt('Y', t.x('S_AB','S_BC','C','D'));
+    t.pt('P', t.x('X','S_DH','A','E')); t.pt('Q', t.x('Y','S_DH','C','G'));
+    ['S_AB','S_BC','S_DH'].forEach(function(n){ t.point(0,n,'given'); });
+    t.line(1,'X','Y',-0.1,1.1); t.side(1,'S_AB','S_BC'); t.point(1,'X','aux'); t.point(1,'Y','aux');
+    t.line(2,'X','S_DH',-0.1,1.15); t.side(2,'P','S_DH'); t.side(2,'S_AB','P'); t.point(2,'P','sec');
+    t.line(3,'Y','S_DH',-0.1,1.15); t.side(3,'S_DH','Q'); t.side(3,'Q','S_BC'); t.point(3,'Q','sec');
+    t.fill(4,['S_AB','S_BC','Q','S_DH','P']);
+    t.check = {plane:['S_AB','S_BC','S_DH'], on:{P:'AE', Q:'CG'}, poly:['S_AB','S_BC','Q','S_DH','P']};
+    t.nudge = {S_AB:[0,18], S_BC:[22,8], S_DH:[-24,-2], X:[-14,10], Y:[10,14], P:[-14,0], Q:[14,-6]};
+    t.steps = [
+      {title:'Zadané body', html:String.raw`<p>Rovina řezu prochází středy hran \(AB\), \(BC\) a \(DH\).</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<p>\(S_{AB}\) a \(S_{BC}\) leží v dolní podstavě, úsečka \(S_{AB}S_{BC}\) je strana řezu. Její přímku prodloužíme k přímkám \(AD\) a \(CD\).</p><div class="formula">\(X \in \overleftrightarrow{S_{AB}S_{BC}} \cap \overleftrightarrow{AD},\quad Y \in \overleftrightarrow{S_{AB}S_{BC}} \cap \overleftrightarrow{CD}\)</div>`},
+      {title:'Levá a přední stěna', html:String.raw`<p>Bod \(X\) leží v rovině levé stěny \(ADH\), stejně jako \(S_{DH}\).</p><div class="formula">\(X, S_{DH} \in ADH \;\Rightarrow\; P \in XS_{DH} \cap AE\)</div><p>Strany řezu jsou \(S_{DH}P\) (levá stěna) a \(PS_{AB}\) (přední stěna).</p>`},
+      {title:'Zadní a pravá stěna', html:String.raw`<p>Bod \(Y\) leží v rovině zadní stěny \(CDH\), stejně jako \(S_{DH}\).</p><div class="formula">\(Y, S_{DH} \in CDH \;\Rightarrow\; Q \in YS_{DH} \cap CG\)</div><p>Strany řezu jsou \(S_{DH}Q\) a \(QS_{BC}\). <b>Kontrola:</b> \(QS_{DH} \parallel S_{AB}P\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je pětiúhelník \(S_{AB}S_{BC}QS_{DH}P\).</p><div class="result-box"><p>\(|AP| : |PE| = 1 : 5\), \(\;|CQ| : |QG| = 1 : 5\).</p></div>`}
+    ];
+    t.zapis = [
+      [1, String.raw`S_{AB}S_{BC}`, 'strana řezu'],
+      [1, String.raw`X;\ X \in \overleftrightarrow{S_{AB}S_{BC}} \cap \overleftrightarrow{AD}`],
+      [1, String.raw`Y;\ Y \in \overleftrightarrow{S_{AB}S_{BC}} \cap \overleftrightarrow{CD}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XS_{DH}} \cap AE`],
+      [2, String.raw`S_{DH}P,\ PS_{AB}`, 'strany řezu'],
+      [3, String.raw`Q;\ Q \in \overleftrightarrow{YS_{DH}} \cap CG`],
+      [3, String.raw`S_{DH}Q,\ QS_{BC}`, 'strany řezu'],
+      [4, String.raw`\text{pětiúhelník } S_{AB}S_{BC}QS_{DH}P`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 5 c) ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '5c';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(S_{AB}S_{BF}S_{EH}\).`;
+    t.pt('S_AB', t.mid('A','B')); t.pt('S_BF', t.mid('B','F')); t.pt('S_EH', t.mid('E','H'));
+    t.pt('X', t.x('S_AB','S_BF','A','E')); t.pt('Y', t.x('S_AB','S_BF','E','F'));
+    t.pt('P', t.x('Y','S_EH','F','G')); t.pt('Q', t.x('X','S_EH','A','D'));
+    ['S_AB','S_BF','S_EH'].forEach(function(n){ t.point(0,n,'given'); });
+    t.line(1,'X','Y',-0.1,1.1); t.side(1,'S_AB','S_BF'); t.point(1,'X','aux'); t.point(1,'Y','aux');
+    t.line(2,'Y','S_EH',-0.08,1.12); t.side(2,'S_EH','P'); t.side(2,'P','S_BF'); t.point(2,'P','sec');
+    t.line(3,'X','S_EH',-0.1,1.12); t.side(3,'S_EH','Q'); t.side(3,'Q','S_AB'); t.point(3,'Q','sec');
+    t.fill(4,['S_AB','S_BF','P','S_EH','Q']);
+    t.check = {plane:['S_AB','S_BF','S_EH'], on:{P:'FG', Q:'AD'}, poly:['S_AB','S_BF','P','S_EH','Q']};
+    t.nudge = {S_AB:[0,18], S_BF:[24,4], S_EH:[-8,-15], X:[-14,6], Y:[12,-10], P:[16,13], Q:[-6,14]};
+    t.steps = [
+      {title:'Zadané body', html:String.raw`<p>Rovina řezu prochází středy hran \(AB\), \(BF\) a \(EH\).</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>\(S_{AB}\) a \(S_{BF}\) leží v přední stěně, úsečka \(S_{AB}S_{BF}\) je strana řezu. Její přímku prodloužíme k přímkám \(AE\) a \(EF\).</p><div class="formula">\(X \in \overleftrightarrow{S_{AB}S_{BF}} \cap \overleftrightarrow{AE},\quad Y \in \overleftrightarrow{S_{AB}S_{BF}} \cap \overleftrightarrow{EF}\)</div>`},
+      {title:'Horní podstava a pravá stěna', html:String.raw`<div class="formula">\(Y, S_{EH} \in EFG \;\Rightarrow\; P \in YS_{EH} \cap FG\)</div><p>Strany řezu jsou \(S_{EH}P\) (horní podstava) a \(PS_{BF}\) (pravá stěna).</p>`},
+      {title:'Levá stěna a dolní podstava', html:String.raw`<div class="formula">\(X, S_{EH} \in ADH \;\Rightarrow\; Q \in XS_{EH} \cap AD\)</div><p>Strany řezu jsou \(S_{EH}Q\) (levá stěna) a \(QS_{AB}\) (dolní podstava). <b>Kontrola:</b> \(QS_{AB} \parallel S_{EH}P\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je pětiúhelník \(S_{AB}S_{BF}PS_{EH}Q\).</p><div class="result-box"><p>\(|FP| : |PG| = 1 : 5\), \(\;|AQ| : |QD| = 1 : 5\).</p></div>`}
+    ];
+    t.zapis = [
+      [1, String.raw`S_{AB}S_{BF}`, 'strana řezu'],
+      [1, String.raw`X;\ X \in \overleftrightarrow{S_{AB}S_{BF}} \cap \overleftrightarrow{AE}`],
+      [1, String.raw`Y;\ Y \in \overleftrightarrow{S_{AB}S_{BF}} \cap \overleftrightarrow{EF}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{YS_{EH}} \cap FG`],
+      [2, String.raw`S_{EH}P,\ PS_{BF}`, 'strany řezu'],
+      [3, String.raw`Q;\ Q \in \overleftrightarrow{XS_{EH}} \cap AD`],
+      [3, String.raw`S_{EH}Q,\ QS_{AB}`, 'strany řezu'],
+      [4, String.raw`\text{pětiúhelník } S_{AB}S_{BF}PS_{EH}Q`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 6 a) ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '6a';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(S_{AD}S_{CG}S_{EF}\).`;
+    t.pt('S_AD', t.mid('A','D')); t.pt('S_CG', t.mid('C','G')); t.pt('S_EF', t.mid('E','F'));
+    t.pt('S_AB', t.mid('A','B'));
+    t.pt('X', t.x('S_EF','S_CG','S_AB','C'));
+    t.pt('P', t.x('X','S_AD','C','D'));
+    t.pt('Q', t.px('S_EF','S_AD','P','F','G'));
+    t.pt('R', t.px('S_EF','P','S_CG','A','E'));
+    ['S_AD','S_CG','S_EF'].forEach(function(n){ t.point(0,n,'given'); });
+    t.seg(1,'S_EF','S_AB','proj'); t.seg(1,'S_CG','C','proj'); t.point(1,'S_AB','aux');
+    t.line(1,'S_EF','X',-0.1,1.06); t.line(1,'S_AB','X',-0.1,1.06); t.point(1,'X','aux');
+    t.line(2,'X','S_AD',-0.08,1.12); t.side(2,'S_AD','P'); t.point(2,'P','sec');
+    t.side(3,'P','S_CG');
+    t.line(4,'S_EF','Q',-0.3,1.3); t.side(4,'S_EF','Q'); t.side(4,'Q','S_CG'); t.point(4,'Q','sec');
+    t.line(5,'S_EF','R',-0.3,1.3); t.side(5,'S_EF','R'); t.side(5,'R','S_AD'); t.point(5,'R','sec');
+    t.fill(6,['S_AD','P','S_CG','Q','S_EF','R']);
+    t.check = {plane:['S_AD','S_CG','S_EF'], on:{P:'CD', Q:'FG', R:'AE'}, poly:['S_AD','P','S_CG','Q','S_EF','R']};
+    t.nudge = {S_AD:[-24,-4], S_CG:[26,0], S_EF:[-4,-15], S_AB:[0,18], X:[12,8], P:[-4,-14], Q:[22,4], R:[-16,0]};
+    t.steps = [
+      {title:'Zadané body', html:String.raw`<p>Rovina řezu prochází středy hran \(AD\), \(CG\) a \(EF\). Žádné dva z těchto bodů neleží v téže stěně, proto potřebujeme pomocnou rovinu.</p>`},
+      {title:'Pomocná rovina', html:String.raw`<p>Body \(S_{EF}\) a \(S_{CG}\) promítneme kolmo do roviny dolní podstavy: průmětem \(S_{EF}\) je \(S_{AB}\), průmětem \(S_{CG}\) je \(C\). Body \(S_{EF}, S_{CG}, C, S_{AB}\) leží v jedné rovině kolmé k podstavě, proto se přímky \(S_{EF}S_{CG}\) a \(S_{AB}C\) protínají.</p><div class="formula">\(X \in \overleftrightarrow{S_{EF}S_{CG}} \cap \overleftrightarrow{S_{AB}C}\)</div><p>Bod \(X\) leží v rovině řezu i v rovině dolní podstavy.</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<div class="formula">\(X, S_{AD} \in ABC \;\Rightarrow\; P \in XS_{AD} \cap CD\)</div><p>Úsečka \(S_{AD}P\) je strana řezu.</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Body \(P\) a \(S_{CG}\) leží v zadní stěně, spojíme je.</p>`},
+      {title:'Horní podstava a pravá stěna', html:String.raw`<p>Horní podstava je rovnoběžná s dolní: bodem \(S_{EF}\) vedeme rovnoběžku s \(S_{AD}P\).</p><div class="formula">\(S_{EF} \in p,\ p \parallel S_{AD}P \;\Rightarrow\; Q \in p \cap FG\)</div><p>Strany řezu: \(S_{EF}Q\) a \(QS_{CG}\).</p>`},
+      {title:'Přední a levá stěna', html:String.raw`<p>Přední stěna je rovnoběžná se zadní: bodem \(S_{EF}\) vedeme rovnoběžku s \(PS_{CG}\).</p><div class="formula">\(S_{EF} \in q,\ q \parallel PS_{CG} \;\Rightarrow\; R \in q \cap AE\)</div><p>Strany řezu: \(S_{EF}R\) a \(RS_{AD}\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je šestiúhelník \(S_{AD}PS_{CG}QS_{EF}R\). Body \(P\), \(Q\), \(R\) jsou středy hran \(CD\), \(FG\), \(AE\).</p><div class="result-box"><p>Všechny vrcholy jsou středy hran, řezem je <b>pravidelný šestiúhelník</b>.</p></div>`}
+    ];
+    t.zapis = [
+      [1, String.raw`S_{AB};\ S_{AB} \text{ je průmět } S_{EF} \text{ do } ABC`],
+      [1, String.raw`X;\ X \in \overleftrightarrow{S_{EF}S_{CG}} \cap \overleftrightarrow{S_{AB}C}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XS_{AD}} \cap CD`],
+      [2, String.raw`S_{AD}P`, 'strana řezu'],
+      [3, String.raw`PS_{CG}`, 'strana řezu'],
+      [4, String.raw`p;\ S_{EF} \in p,\ p \parallel S_{AD}P`],
+      [4, String.raw`Q;\ Q \in p \cap FG`],
+      [4, String.raw`S_{EF}Q,\ QS_{CG}`, 'strany řezu'],
+      [5, String.raw`q;\ S_{EF} \in q,\ q \parallel PS_{CG}`],
+      [5, String.raw`R;\ R \in q \cap AE`],
+      [5, String.raw`S_{EF}R,\ RS_{AD}`, 'strany řezu'],
+      [6, String.raw`\text{šestiúhelník } S_{AD}PS_{CG}QS_{EF}R`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 6 b) ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '6b';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(S_{BC}S_{AE}S_{GH}\).`;
+    t.pt('S_BC', t.mid('B','C')); t.pt('S_AE', t.mid('A','E')); t.pt('S_GH', t.mid('G','H'));
+    t.pt('S_CD', t.mid('C','D'));
+    t.pt('X', t.x('S_AE','S_GH','A','S_CD'));
+    t.pt('P', t.x('X','S_BC','A','B'));
+    t.pt('Q', t.px('S_GH','P','S_BC','E','H'));
+    t.pt('R', t.px('S_GH','P','S_AE','C','G'));
+    ['S_BC','S_AE','S_GH'].forEach(function(n){ t.point(0,n,'given'); });
+    t.seg(1,'S_AE','A','proj'); t.seg(1,'S_GH','S_CD','proj'); t.point(1,'S_CD','aux');
+    t.line(1,'X','S_GH',-0.06,1.08); t.line(1,'X','S_CD',-0.06,1.12); t.point(1,'X','aux');
+    t.line(2,'X','S_BC',-0.06,1.15); t.side(2,'P','S_BC'); t.point(2,'P','sec');
+    t.side(3,'P','S_AE');
+    t.line(4,'S_GH','Q',-0.3,1.3); t.side(4,'S_GH','Q'); t.side(4,'Q','S_AE'); t.point(4,'Q','sec');
+    t.line(5,'S_GH','R',-0.3,1.3); t.side(5,'S_GH','R'); t.side(5,'R','S_BC'); t.point(5,'R','sec');
+    t.fill(6,['P','S_BC','R','S_GH','Q','S_AE']);
+    t.check = {plane:['S_BC','S_AE','S_GH'], on:{P:'AB', Q:'EH', R:'CG'}, poly:['P','S_BC','R','S_GH','Q','S_AE']};
+    t.nudge = {S_BC:[24,8], S_AE:[-26,0], S_GH:[0,-15], S_CD:[4,16], X:[-14,4], P:[0,17], Q:[-16,-8], R:[16,4]};
+    t.steps = [
+      {title:'Zadané body', html:String.raw`<p>Rovina řezu prochází středy hran \(BC\), \(AE\) a \(GH\). Žádné dva z nich neleží v téže stěně.</p>`},
+      {title:'Pomocná rovina', html:String.raw`<p>Kolmým průmětem bodu \(S_{AE}\) do roviny dolní podstavy je \(A\), průmětem \(S_{GH}\) je \(S_{CD}\). Body \(S_{AE}, S_{GH}, S_{CD}, A\) leží v jedné rovině kolmé k podstavě.</p><div class="formula">\(X \in \overleftrightarrow{S_{AE}S_{GH}} \cap \overleftrightarrow{AS_{CD}}\)</div><p>Bod \(X\) leží v rovině řezu i v rovině dolní podstavy.</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<div class="formula">\(X, S_{BC} \in ABC \;\Rightarrow\; P \in XS_{BC} \cap AB\)</div><p>Úsečka \(PS_{BC}\) je strana řezu.</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Body \(P\) a \(S_{AE}\) leží v přední stěně, spojíme je.</p>`},
+      {title:'Horní podstava a levá stěna', html:String.raw`<div class="formula">\(S_{GH} \in p,\ p \parallel PS_{BC} \;\Rightarrow\; Q \in p \cap EH\)</div><p>Strany řezu: \(S_{GH}Q\) a \(QS_{AE}\).</p>`},
+      {title:'Zadní a pravá stěna', html:String.raw`<div class="formula">\(S_{GH} \in q,\ q \parallel PS_{AE} \;\Rightarrow\; R \in q \cap CG\)</div><p>Strany řezu: \(S_{GH}R\) a \(RS_{BC}\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je šestiúhelník \(PS_{BC}RS_{GH}QS_{AE}\). Body \(P\), \(Q\), \(R\) jsou středy hran \(AB\), \(EH\), \(CG\).</p><div class="result-box"><p>Řezem je <b>pravidelný šestiúhelník</b>.</p></div>`}
+    ];
+    t.zapis = [
+      [1, String.raw`S_{CD};\ S_{CD} \text{ je průmět } S_{GH} \text{ do } ABC`],
+      [1, String.raw`X;\ X \in \overleftrightarrow{S_{AE}S_{GH}} \cap \overleftrightarrow{AS_{CD}}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XS_{BC}} \cap AB`],
+      [2, String.raw`PS_{BC}`, 'strana řezu'],
+      [3, String.raw`PS_{AE}`, 'strana řezu'],
+      [4, String.raw`p;\ S_{GH} \in p,\ p \parallel PS_{BC}`],
+      [4, String.raw`Q;\ Q \in p \cap EH`],
+      [4, String.raw`S_{GH}Q,\ QS_{AE}`, 'strany řezu'],
+      [5, String.raw`q;\ S_{GH} \in q,\ q \parallel PS_{AE}`],
+      [5, String.raw`R;\ R \in q \cap CG`],
+      [5, String.raw`S_{GH}R,\ RS_{BC}`, 'strany řezu'],
+      [6, String.raw`\text{šestiúhelník } PS_{BC}RS_{GH}QS_{AE}`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 7 ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '7';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(KLM\), kde bod \(K\) je bodem hrany \(AE\), \(|AK| : |KE| = 1 : 2\), bod \(L\) je středem hrany \(BC\) a bod \(M\) je bodem hrany \(GH\), \(|GM| : |MH| = 1 : 3\).`;
+    t.pt('K', t.at('A','E',1/3)); t.pt('L', t.mid('B','C')); t.pt('M', t.at('G','H',1/4));
+    t.pt("M'", t.at('C','D',1/4));
+    t.pt('X', t.x('K','M','A',"M'"));
+    t.pt('P', t.x('X','L','A','B'));
+    t.pt('Q', t.px('M','K','P','C','G'));
+    t.pt('R', t.px('M','P','L','E','H'));
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.seg(1,'M',"M'",'proj'); t.seg(1,'K','A','proj'); t.point(1,"M'",'aux');
+    t.line(1,'X','M',-0.06,1.06); t.line(1,'X',"M'",-0.06,1.1); t.point(1,'X','aux');
+    t.line(2,'X','L',-0.06,1.15); t.side(2,'P','L'); t.point(2,'P','sec');
+    t.side(3,'K','P');
+    t.line(4,'M','Q',-0.3,1.3); t.side(4,'M','Q'); t.point(4,'Q','sec');
+    t.line(5,'M','R',-0.15,1.15); t.side(5,'M','R'); t.point(5,'R','sec');
+    t.side(6,'L','Q'); t.side(6,'R','K');
+    t.fill(7,['P','L','Q','M','R','K']);
+    t.check = {plane:['K','L','M'], on:{P:'AB', Q:'CG', R:'EH'}, poly:['P','L','Q','M','R','K']};
+    t.nudge = {K:[-16,0], L:[14,10], M:[2,-15], "M'":[4,16], X:[-14,8], P:[0,17], Q:[15,2], R:[-15,-10]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na hraně \(AE\) (třetina od \(A\)), \(L\) je střed hrany \(BC\), \(M\) leží na hraně \(GH\) (čtvrtina od \(G\)). Žádné dva body neleží v téže stěně.</p>`},
+      {title:'Pomocná rovina', html:String.raw`<p>Body \(K\) a \(M\) promítneme kolmo do roviny dolní podstavy: průmětem \(K\) je \(A\), průmětem \(M\) je bod \(M'\in CD\), \(|CM'| : |M'D| = 1 : 3\). Body \(K, M, M', A\) leží v rovině kolmé k podstavě.</p><div class="formula">\(X \in \overleftrightarrow{KM} \cap \overleftrightarrow{AM'}\)</div><p>Bod \(X\) leží v rovině řezu i v rovině dolní podstavy.</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<div class="formula">\(X, L \in ABC \;\Rightarrow\; P \in XL \cap AB\)</div><p>Úsečka \(PL\) je strana řezu (čárkovaně).</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Body \(K\) a \(P\) leží v přední stěně, spojíme je.</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Zadní stěna je rovnoběžná s přední: bodem \(M\) vedeme rovnoběžku s \(KP\).</p><div class="formula">\(M \in q,\ q \parallel KP \;\Rightarrow\; Q \in q \cap CG\)</div>`},
+      {title:'Horní podstava EFGH', html:String.raw`<p>Horní podstava je rovnoběžná s dolní: bodem \(M\) vedeme rovnoběžku s \(PL\).</p><div class="formula">\(M \in r,\ r \parallel PL \;\Rightarrow\; R \in r \cap EH\)</div>`},
+      {title:'Boční stěny', html:String.raw`<p>Spojíme \(L\) s \(Q\) (pravá stěna) a \(R\) s \(K\) (levá stěna, čárkovaně). <b>Kontrola:</b> \(RK \parallel LQ\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je šestiúhelník \(PLQMRK\).</p><div class="result-box"><p>\(|AP| : |PB| = 5 : 11\), \(\;|CQ| : |QG| = 11 : 4\), \(\;|ER| : |RH| = 5 : 6\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in AE,\ |AK| : |KE| = 1 : 2`],
+      [0, String.raw`L;\ L = S_{BC}`],
+      [0, String.raw`M;\ M \in GH,\ |GM| : |MH| = 1 : 3`],
+      [1, String.raw`M';\ M' \in CD,\ MM' \perp ABC`],
+      [1, String.raw`X;\ X \in \overleftrightarrow{KM} \cap \overleftrightarrow{AM'}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XL} \cap AB`],
+      [2, String.raw`PL`, 'strana řezu'],
+      [3, String.raw`KP`, 'strana řezu'],
+      [4, String.raw`q;\ M \in q,\ q \parallel KP`],
+      [4, String.raw`Q;\ Q \in q \cap CG`],
+      [4, String.raw`MQ`, 'strana řezu'],
+      [5, String.raw`r;\ M \in r,\ r \parallel PL`],
+      [5, String.raw`R;\ R \in r \cap EH`],
+      [5, String.raw`MR`, 'strana řezu'],
+      [6, String.raw`LQ,\ RK`, 'strany řezu'],
+      [7, String.raw`\text{šestiúhelník } PLQMRK`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 8 ---------- */
+  (function(){
+    var t = new Task(cube());
+    t.id = '8';
+    t.solidName = 'krychle';
+    t.zadani = String.raw`Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(KLM\), kde bod \(K\) je bodem hrany \(BF\), \(|BK| : |KF| = 1 : 3\), bod \(L\) je středem hrany \(EH\) a bod \(M\) je bodem hrany \(CD\), \(|CM| : |MD| = 4 : 1\).`;
+    t.pt('K', t.at('B','F',1/4)); t.pt('L', t.mid('E','H')); t.pt('M', t.at('C','D',4/5));
+    t.pt('S_AD', t.mid('A','D'));
+    t.pt('X', t.x('K','L','B','S_AD'));
+    t.pt('P', t.x('X','M','B','C'));
+    t.pt('Q', t.px('L','M','P','E','F'));
+    t.pt('R', t.px('L','P','K','D','H'));
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.seg(1,'K','B','proj'); t.seg(1,'L','S_AD','proj'); t.point(1,'S_AD','aux');
+    t.line(1,'X','L',-0.08,1.06); t.line(1,'X','S_AD',-0.08,1.1); t.point(1,'X','aux');
+    t.line(2,'X','M',-0.08,1.12); t.side(2,'M','P'); t.point(2,'P','sec');
+    t.side(3,'P','K');
+    t.line(4,'L','Q',-0.3,1.3); t.side(4,'L','Q'); t.point(4,'Q','sec');
+    t.side(5,'K','Q');
+    t.line(6,'L','R',-0.15,1.2); t.side(6,'L','R'); t.side(6,'R','M'); t.point(6,'R','sec');
+    t.fill(7,['M','P','K','Q','L','R']);
+    t.check = {plane:['K','L','M'], on:{P:'BC', Q:'EF', R:'DH'}, poly:['M','P','K','Q','L','R']};
+    t.nudge = {K:[16,4], L:[-6,-15], M:[-4,-14], S_AD:[-22,6], X:[14,8], P:[16,8], Q:[0,-15], R:[-16,4]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na hraně \(BF\) (čtvrtina od \(B\)), \(L\) je střed hrany \(EH\), \(M\) leží na hraně \(CD\) (\(|CM| = \tfrac45 a\)). Žádné dva body neleží v téže stěně.</p>`},
+      {title:'Pomocná rovina', html:String.raw`<p>Kolmým průmětem bodu \(K\) do roviny dolní podstavy je \(B\), průmětem bodu \(L\) je \(S_{AD}\). Body \(K, L, S_{AD}, B\) leží v rovině kolmé k podstavě.</p><div class="formula">\(X \in \overleftrightarrow{KL} \cap \overleftrightarrow{BS_{AD}}\)</div>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<div class="formula">\(X, M \in ABC \;\Rightarrow\; P \in XM \cap BC\)</div><p>Úsečka \(MP\) je strana řezu (čárkovaně).</p>`},
+      {title:'Pravá boční stěna BCGF', html:String.raw`<p>Body \(P\) a \(K\) leží v pravé stěně, spojíme je.</p>`},
+      {title:'Horní podstava EFGH', html:String.raw`<div class="formula">\(L \in q,\ q \parallel MP \;\Rightarrow\; Q \in q \cap EF\)</div><p>Úsečka \(LQ\) je strana řezu.</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Body \(K\) a \(Q\) leží v přední stěně, spojíme je.</p>`},
+      {title:'Levá a zadní stěna', html:String.raw`<p>Levá stěna je rovnoběžná s pravou: bodem \(L\) vedeme rovnoběžku s \(PK\).</p><div class="formula">\(L \in r,\ r \parallel PK \;\Rightarrow\; R \in r \cap DH\)</div><p>Strany řezu: \(LR\) a \(RM\). <b>Kontrola:</b> \(RM \parallel KQ\).</p>`},
+      {title:'Řez krychle', html:String.raw`<p>Řezem je šestiúhelník \(MPKQLR\).</p><div class="result-box"><p>\(|BP| : |PC| = 3 : 14\), \(\;|EQ| : |QF| = 17 : 18\), \(\;|DR| : |RH| = 7 : 17\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in BF,\ |BK| : |KF| = 1 : 3`],
+      [0, String.raw`L;\ L = S_{EH}`],
+      [0, String.raw`M;\ M \in CD,\ |CM| : |MD| = 4 : 1`],
+      [1, String.raw`X;\ X \in \overleftrightarrow{KL} \cap \overleftrightarrow{BS_{AD}}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XM} \cap BC`],
+      [2, String.raw`MP`, 'strana řezu'],
+      [3, String.raw`PK`, 'strana řezu'],
+      [4, String.raw`q;\ L \in q,\ q \parallel MP`],
+      [4, String.raw`Q;\ Q \in q \cap EF`],
+      [4, String.raw`LQ`, 'strana řezu'],
+      [5, String.raw`KQ`, 'strana řezu'],
+      [6, String.raw`r;\ L \in r,\ r \parallel PK`],
+      [6, String.raw`R;\ R \in r \cap DH`],
+      [6, String.raw`LR,\ RM`, 'strany řezu'],
+      [7, String.raw`\text{šestiúhelník } MPKQLR`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 9 ---------- */
+  (function(){
+    // podstava převzatá z obrázku v pracovním listu (volné rovnoběžné promítání, a = 4 cm)
+    var up = function(cm){ return cm / 4 / OBL_K; };
+    var base = [[0,0], [1,0], [1 + 1.0/4 - 1.7/4, up(1.7)], [-1.5/4 - 1.2/4, up(1.2)]];
+    var t = new Task(prism(base, 1.25));
+    t.id = '9';
+    t.solidName = 'hranol';
+    t.zadani = String.raw`Je dán kolmý čtyřboký hranol \(ABCDEFGH\). Sestrojte řez hranolu rovinou \(KLM\), kde bod \(K\) je bodem hrany \(GH\), \(|GK| : |KH| = 1 : 2\), bod \(L\) náleží úsečce \(S_{AD}S_{EH}\), \(|S_{AD}L| : |LS_{EH}| = 1 : 3\) a bod \(M\) je bodem hrany \(AB\), \(|AM| : |MB| = 3 : 1\).`;
+    t.zadaniNote = String.raw`Podstava je obecný čtyřúhelník převzatý z obrázku v pracovním listu.`;
+    t.pt('S_AD', t.mid('A','D')); t.pt('S_EH', t.mid('E','H'));
+    t.pt('K', t.at('G','H',1/3)); t.pt('L', t.at('S_AD','S_EH',1/4)); t.pt('M', t.at('A','B',3/4));
+    t.pt("K'", t.at('C','D',1/3));
+    t.pt('X', t.x('K','L',"K'",'S_AD'));
+    t.pt('P', t.x('X','M','A','D'));
+    t.pt('Q', t.x('P','L','D','H'));
+    t.pt('R', t.px('K','X','M','F','G'));
+    t.pt('W', t.x('P','Q','A','E'));
+    t.pt('T', t.x('W','M','B','F'));
+    t.seg(0,'S_AD','S_EH','given'); t.point(0,'S_AD','aux'); t.point(0,'S_EH','aux');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.seg(1,'K',"K'",'proj'); t.point(1,"K'",'aux');
+    t.line(1,'X','K',-0.05,1.06); t.line(1,'X',"K'",-0.05,1.08); t.point(1,'X','aux');
+    t.line(2,'X','M',-0.05,1.15); t.side(2,'M','P'); t.point(2,'P','sec');
+    t.line(3,'P','Q',-0.35,1.12); t.side(3,'P','Q'); t.point(3,'Q','sec');
+    t.side(4,'Q','K');
+    t.line(5,'K','R',-0.2,1.3); t.side(5,'K','R'); t.point(5,'R','sec');
+    t.point(6,'W','aux'); t.line(6,'W','M',-0.1,1.25); t.side(6,'M','T'); t.point(6,'T','sec');
+    t.side(7,'T','R');
+    t.fill(8,['M','P','Q','K','R','T']);
+    t.check = {plane:['K','L','M'], on:{P:'AD', Q:'DH', R:'FG', T:'BF'}, poly:['M','P','Q','K','R','T']};
+    t.nudge = {S_AD:[-22,10], S_EH:[-8,-15], K:[0,-15], L:[16,-2], M:[0,17], "K'":[2,16], X:[-14,6], P:[-4,16], Q:[-16,2], R:[16,0], W:[-16,8], T:[16,-6]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na hraně \(GH\), \(M\) na hraně \(AB\). Bod \(L\) leží v levé boční stěně \(ADHE\) na spojnici středů hran \(AD\) a \(EH\), čtvrtinu od \(S_{AD}\). Žádné dva body neleží v téže stěně.</p>`},
+      {title:'Pomocná rovina', html:String.raw`<p>Hranol je kolmý, boční hrany jsou kolmé k podstavě. Kolmým průmětem bodu \(K\) do roviny dolní podstavy je bod \(K' \in CD\), \(|CK'| : |K'D| = 1 : 2\); průmětem bodu \(L\) je \(S_{AD}\). Body \(K, L, S_{AD}, K'\) leží v rovině kolmé k podstavě.</p><div class="formula">\(X \in \overleftrightarrow{KL} \cap \overleftrightarrow{K'S_{AD}}\)</div>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<div class="formula">\(X, M \in ABC \;\Rightarrow\; P \in XM \cap AD\)</div><p>Úsečka \(MP\) je strana řezu (čárkovaně).</p>`},
+      {title:'Levá boční stěna ADHE', html:String.raw`<div class="formula">\(P, L \in ADH \;\Rightarrow\; Q \in PL \cap DH\)</div><p>Úsečka \(PQ\) je strana řezu.</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Body \(Q\) a \(K\) leží v zadní stěně, spojíme je (čárkovaně).</p>`},
+      {title:'Horní podstava EFGH', html:String.raw`<p>Podstavy jsou rovnoběžné: bodem \(K\) vedeme rovnoběžku s \(MP\).</p><div class="formula">\(K \in p,\ p \parallel MP \;\Rightarrow\; R \in p \cap FG\)</div><p class="note-small">Boční stěny tohoto hranolu rovnoběžné nejsou (podstava není rovnoběžník), rovnoběžnost proto můžeme využít jen u podstav.</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Přímka \(PQ\) leží v rovině levé stěny a protne přímku \(AE\) v bodě \(W\), který leží i v rovině přední stěny.</p><div class="formula">\(W \in \overleftrightarrow{PQ} \cap \overleftrightarrow{AE};\quad W, M \in ABF \;\Rightarrow\; T \in WM \cap BF\)</div><p>Úsečka \(MT\) je strana řezu. Bod \(T\) leží velmi blízko vrcholu \(B\).</p>`},
+      {title:'Pravá boční stěna BCGF', html:String.raw`<p>Body \(T\) a \(R\) leží v pravé stěně, spojíme je.</p>`},
+      {title:'Řez hranolu', html:String.raw`<p>Řezem je šestiúhelník \(MPQKRT\).</p><div class="result-box"><p>Pro kontrolu (podle obrázku): \(|BT| \doteq 0{,}19\ \mathrm{cm}\), \(|DQ| \doteq 3{,}08\ \mathrm{cm}\), \(|AP| : |PD| \doteq 0{,}19\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in GH,\ |GK| : |KH| = 1 : 2`],
+      [0, String.raw`L;\ L \in S_{AD}S_{EH},\ |S_{AD}L| : |LS_{EH}| = 1 : 3`],
+      [0, String.raw`M;\ M \in AB,\ |AM| : |MB| = 3 : 1`],
+      [1, String.raw`K';\ K' \in CD,\ KK' \perp ABC`],
+      [1, String.raw`X;\ X \in \overleftrightarrow{KL} \cap \overleftrightarrow{K'S_{AD}}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XM} \cap AD`],
+      [2, String.raw`MP`, 'strana řezu'],
+      [3, String.raw`Q;\ Q \in \overleftrightarrow{PL} \cap DH`],
+      [3, String.raw`PQ`, 'strana řezu'],
+      [4, String.raw`QK`, 'strana řezu'],
+      [5, String.raw`p;\ K \in p,\ p \parallel MP`],
+      [5, String.raw`R;\ R \in p \cap FG`],
+      [5, String.raw`KR`, 'strana řezu'],
+      [6, String.raw`W;\ W \in \overleftrightarrow{PQ} \cap \overleftrightarrow{AE}`],
+      [6, String.raw`T;\ T \in \overleftrightarrow{WM} \cap BF`],
+      [6, String.raw`MT`, 'strana řezu'],
+      [7, String.raw`TR`, 'strana řezu'],
+      [8, String.raw`\text{šestiúhelník } MPQKRT`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
 
   /* =====================================================================
-     PRVKY KONSTRUKCE — každý patří ke kroku (0 až 5)
-     kind: 'given' (polopřímka zadání), 'aux' (pomocná přímka),
-           'side' (strana řezu), 'point', 'fill'
+     PŘÍPRAVA ÚLOH: hrany, roviny stěn, kontrola výpočtů
      ===================================================================== */
-  function ext(a,b,t0,t1){ return [lerp(V[a],V[b],t0), lerp(V[a],V[b],t1)]; }
-  var ELEMENTS = [
-    {step:0, kind:'given', seg:[V.B, V.K]},
-    {step:0, kind:'given', seg:[V.E, V.L]},
-    {step:0, kind:'given', seg:[V.G, V.M]},
-    {step:0, kind:'point', name:'K'},
-    {step:0, kind:'point', name:'L'},
-    {step:0, kind:'point', name:'M'},
+  TASKS.forEach(function(t){
+    var names = Object.keys(t.V);
+    var c = [0,0,0];
+    names.forEach(function(n){ c = add(c, t.V[n]); });
+    t.centroid = mul(c, 1/names.length);
+    var seen = {};
+    t.edges = [];
+    t.planes = t.faces.map(function(f){
+      for(var i = 0; i < f.length; i++){
+        var a = f[i], b = f[(i+1) % f.length], key = [a,b].sort().join('');
+        if(!seen[key]){ seen[key] = 1; t.edges.push([a,b]); }
+      }
+      var p0 = t.V[f[0]], n = norm(cross(sub(t.V[f[1]], p0), sub(t.V[f[2]], p0)));
+      if(dot(n, sub(p0, t.centroid)) < 0) n = mul(n, -1);
+      return {n:n, d:dot(n, p0), face:f};
+    });
+    // pro 3D: střed a poloměr kreslené oblasti
+    var pts = names.map(function(n){ return t.V[n]; });
+    t.els.forEach(function(e){ (e.seg || e.poly || [t.P[e.name]]).forEach(function(p){ pts.push(p); }); });
+    var lo = pts[0].slice(), hi = pts[0].slice();
+    pts.forEach(function(p){ for(var i = 0; i < 3; i++){ lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); } });
+    t.center = mul(add(lo, hi), 0.5);
+    t.radius = 0;
+    pts.forEach(function(p){ var q = sub(p, t.center); t.radius = Math.max(t.radius, Math.sqrt(dot(q,q))); });
 
-    {step:1, kind:'aux',  seg:ext('K','L',-0.14,1.14)},
-    {step:1, kind:'side', seg:[V.P, V.Q]},
-    {step:1, kind:'point', name:'P'},
-    {step:1, kind:'point', name:'Q'},
-
-    {step:2, kind:'aux',  seg:ext('Q','M',-0.25,1.12)},
-    {step:2, kind:'side', seg:[V.Q, V.R]},
-    {step:2, kind:'point', name:'R'},
-
-    {step:3, kind:'aux',  seg:ext('P','M',-0.22,1.12)},
-    {step:3, kind:'side', seg:[V.P, V.S]},
-    {step:3, kind:'point', name:'S'},
-
-    {step:4, kind:'side', seg:[V.R, V.S]},
-
-    {step:5, kind:'fill', poly:[V.P, V.Q, V.R, V.S]}
-  ];
+    // kontrola: vrcholy řezu leží v rovině zadaných bodů a na svých hranách
+    var bad = [];
+    var pl = t.check.plane.map(function(n){ return t.P[n]; });
+    var pn = cross(sub(pl[1], pl[0]), sub(pl[2], pl[0])), pd = dot(pn, pl[0]);
+    t.check.poly.forEach(function(n){
+      if(Math.abs(dot(pn, t.P[n]) - pd) > 1e-9) bad.push(n + ' mimo rovinu');
+    });
+    Object.keys(t.check.on).forEach(function(n){
+      var e = t.check.on[n], a = t.V[e[0]], b = t.V[e[1]], d = sub(b,a);
+      var s = dot(sub(t.P[n], a), d) / dot(d,d);
+      var off = sub(t.P[n], lerp(a,b,s));
+      if(s < -1e-9 || s > 1 + 1e-9 || Math.sqrt(dot(off,off)) > 1e-9) bad.push(n + ' není na hraně ' + e);
+    });
+    t.bad = bad;
+    if(bad.length) console.error('Řezy těles, úloha ' + t.id + ':', bad);
+  });
 
   /* =====================================================================
-     TEXTY KROKŮ
+     PROMÍTÁNÍ A VIDITELNOST
      ===================================================================== */
-  var STEPS = [
-    {title:'Zadané body K, L, M',
-     html:'<p>Narýsujeme krychli \\(ABCDEFGH\\) o hraně \\(a\\). Bod \\(K\\) leží na polopřímce \\(AB\\) za bodem \\(B\\): \\(|AK| = \\tfrac32 a\\), tedy \\(|BK| = \\tfrac12 a\\). Stejně tak \\(L\\) leží na polopřímce \\(AE\\) za bodem \\(E\\) a \\(M\\) na polopřímce \\(FG\\) za bodem \\(G\\), vždy ve vzdálenosti \\(\\tfrac12 a\\) za vrcholem.</p>' +
-          '<p>Všechny tři body leží <b>vně krychle</b> — řez proto musíme hledat pomocí přímek v rovinách stěn.</p>'},
-    {title:'Přední stěna ABFE',
-     html:'<p>Body \\(K\\) i \\(L\\) leží v rovině přední stěny \\(ABF\\). Přímka \\(KL\\) je tedy průsečnicí roviny řezu s rovinou \\(ABF\\).</p>' +
-          '<div class="formula">\\(K, L \\in ABF \\;\\Rightarrow\\; P \\in KL \\cap BF,\\quad Q \\in KL \\cap EF\\)</div>' +
-          '<p>Úsečka \\(PQ\\) je první strana řezu.</p>'},
-    {title:'Horní podstava EFGH',
-     html:'<p>Bod \\(M\\) leží na přímce \\(FG\\), a tedy v rovině horní podstavy \\(EFG\\). V této rovině leží i bod \\(Q\\) z předchozího kroku.</p>' +
-          '<div class="formula">\\(Q, M \\in EFG \\;\\Rightarrow\\; R \\in QM \\cap GH\\)</div>' +
-          '<p>Úsečka \\(QR\\) je další strana řezu.</p>'},
-    {title:'Pravá boční stěna BCGF',
-     html:'<p>Přímka \\(FG\\) je současně hranou pravé boční stěny, proto \\(M\\) leží i v rovině \\(BCG\\). Leží v ní také bod \\(P\\), protože \\(P \\in BF\\).</p>' +
-          '<div class="formula">\\(P, M \\in BCG \\;\\Rightarrow\\; S \\in PM \\cap CG\\)</div>' +
-          '<p>Úsečka \\(PS\\) je další strana řezu.</p>'},
-    {title:'Zadní stěna CDHG',
-     html:'<p>Body \\(R\\) a \\(S\\) leží oba v rovině zadní stěny \\(CDH\\), stačí je spojit.</p>' +
-          '<p><b>Kontrola:</b> stěny \\(ABFE\\) a \\(CDHG\\) jsou rovnoběžné, rovina řezu je proto protíná v rovnoběžných přímkách:</p>' +
-          '<div class="formula">\\(RS \\parallel PQ\\)</div>' +
-          '<p>Zadní stěna je při pohledu na obrázek neviditelná, proto stranu \\(RS\\) rýsujeme čárkovaně.</p>'},
-    {title:'Řez krychle',
-     html:'<p>Řezem krychle rovinou \\(KLM\\) je čtyřúhelník \\(PQRS\\). Protože \\(PQ \\parallel RS\\), jde o <b>lichoběžník</b>.</p>' +
-          '<div class="result-box"><p>\\(P\\) je střed hrany \\(BF\\), \\(Q\\) je střed hrany \\(EF\\),<br>' +
-          '\\(|GR| : |RH| = 1 : 5\\), \\(\\;|GS| : |SC| = 1 : 5\\).</p></div>' +
-          '<p class="note-small">Proč jsou \\(P\\), \\(Q\\) středy hran? Trojúhelník \\(AKL\\) je pravoúhlý rovnoramenný, takže i trojúhelník \\(BKP\\) je rovnoramenný a \\(|BP| = |BK| = \\tfrac12 a\\). Poloha \\(R\\) plyne z podobnosti trojúhelníků v rovině \\(EFG\\): \\(|GR| = \\tfrac13 |FQ| = \\tfrac16 a\\).</p>'}
-  ];
-  var LAST = STEPS.length - 1;
-
-  /* symbolický zápis konstrukce: [krok, zápis, poznámka] */
-  var ZAPIS = [
-    [0, 'K;\\ K \\in {\\mapsto}\\!AB,\\ |AK| = \\tfrac32 |AB|', ''],
-    [0, 'L;\\ L \\in {\\mapsto}\\!AE,\\ |AL| = \\tfrac32 |AE|', ''],
-    [0, 'M;\\ M \\in {\\mapsto}\\!FG,\\ |FM| = \\tfrac32 |FG|', ''],
-    [1, '\\overleftrightarrow{KL}', 'v rovině ABF'],
-    [1, 'P;\\ P \\in \\overleftrightarrow{KL} \\cap BF', ''],
-    [1, 'Q;\\ Q \\in \\overleftrightarrow{KL} \\cap EF', ''],
-    [1, 'PQ', 'strana řezu'],
-    [2, '\\overleftrightarrow{QM}', 'v rovině EFG'],
-    [2, 'R;\\ R \\in \\overleftrightarrow{QM} \\cap GH', ''],
-    [2, 'QR', 'strana řezu'],
-    [3, '\\overleftrightarrow{PM}', 'v rovině BCG'],
-    [3, 'S;\\ S \\in \\overleftrightarrow{PM} \\cap CG', ''],
-    [3, 'PS', 'strana řezu'],
-    [4, 'RS,\\ RS \\parallel PQ', 'strana řezu'],
-    [5, '\\text{čtyřúhelník } PQRS', 'řez']
-  ];
-
-  /* =====================================================================
-     PROMÍTÁNÍ
-     ===================================================================== */
-  var OBL_K = 0.5 * Math.SQRT1_2;   // q = 1/2, ω = 45°
   var paperView = {
     proj: function(p){ return [p[0] + OBL_K*p[1], p[2] + OBL_K*p[1]]; },
     toViewer: norm([OBL_K, -1, OBL_K])
@@ -393,31 +968,32 @@
 
   var DEFAULT_AZ = 0.42, DEFAULT_EL = 0.36;
   var cam = {az:DEFAULT_AZ, el:DEFAULT_EL};
-  var CENTER = [0.62, 0.62, 0.62];
+  var task = TASKS[0];
   function spaceView(){
     var ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
     var v = [sa*ce, -ca*ce, se];
     var r = [ca, sa, 0];
     var u = cross(v, r);
+    var C = task.center;
     return {
-      proj: function(p){ var q = sub(p, CENTER); return [dot(q,r), dot(q,u)]; },
-      depth: function(p){ return dot(sub(p, CENTER), v); },
+      proj: function(p){ var q = sub(p, C); return [dot(q,r), dot(q,u)]; },
       toViewer: v
     };
   }
 
-  // je bod p zakrytý krychlí při pohledu ve směru -v ?
+  // je bod p zakrytý tělesem při pohledu ve směru -v ? (průchod paprsku konvexním tělesem)
   function hidden(p, v){
     var o = add(p, mul(v, 1e-6));
     var tmin = 1e-9, tmax = Infinity;
-    for(var i = 0; i < 3; i++){
-      if(Math.abs(v[i]) < 1e-12){
-        if(o[i] <= 1e-9 || o[i] >= 1 - 1e-9) return false;
+    for(var i = 0; i < task.planes.length; i++){
+      var pl = task.planes[i];
+      var den = dot(pl.n, v), num = pl.d - dot(pl.n, o);
+      if(Math.abs(den) < 1e-12){
+        if(num <= 1e-9) return false;
+      }else if(den > 0){
+        tmax = Math.min(tmax, num/den);
       }else{
-        var t1 = (0 - o[i]) / v[i], t2 = (1 - o[i]) / v[i];
-        if(t1 > t2){ var tt = t1; t1 = t2; t2 = tt; }
-        if(t1 > tmin) tmin = t1;
-        if(t2 < tmax) tmax = t2;
+        tmin = Math.max(tmin, num/den);
       }
     }
     return tmax - tmin > 1e-7;
@@ -429,7 +1005,7 @@
   var NS = 'http://www.w3.org/2000/svg';
   var svg = document.getElementById('svg');
   var figure = document.getElementById('figure');
-  var SCALE = 300;   // px na jednotku (hranu krychle)
+  var SCALE = 300;   // px na jednotku (hranu podstavy)
 
   function el(name, attrs, parent){
     var e = document.createElementNS(NS, name);
@@ -440,18 +1016,16 @@
   function fmt(n){ return (Math.round(n*100)/100).toString(); }
 
   var mode = 'paper';
+  var step = 0;
   var vbSide = 600;
   // velikost písma popisků: na úzkém displeji alespoň 13 px
   function labelSize(){
     var w = svg.clientWidth || 600;
     return Math.max(19, 13 * vbSide / w);
   }
-  var step = 0;
 
-  // přepočet 2D souřadnic (y nahoru) na souřadnice SVG
   function scr(view, p){ var q = view.proj(p); return [q[0]*SCALE, -q[1]*SCALE]; }
 
-  // úsečku rozdělí na viditelné a neviditelné úseky
   function splitVisibility(view, a, b, n){
     var runs = [], cur = null;
     for(var i = 0; i < n; i++){
@@ -472,7 +1046,8 @@
       }
       var attrs = {x1:fmt(p[0]), y1:fmt(p[1]), x2:fmt(q[0]), y2:fmt(q[1]),
         stroke:style.c, 'stroke-width':style.w, 'stroke-linecap':'round'};
-      if(run.h) attrs['stroke-dasharray'] = style.dash || '7 6';
+      if(style.always) attrs['stroke-dasharray'] = style.always;
+      else if(run.h) attrs['stroke-dasharray'] = style.dash || '7 6';
       el('line', attrs, g);
     });
   }
@@ -481,42 +1056,44 @@
     return pts.map(function(p, i){ var s = scr(view, p); return (i ? 'L' : 'M') + fmt(s[0]) + ' ' + fmt(s[1]); }).join(' ') + ' Z';
   }
 
-  // umístění popisku: odsunout od středu krychle
-  var LABEL_NUDGE = {
-    paper:{ P:[16,4], Q:[-6,-14], R:[-4,-14], S:[14,8], K:[-14,14], L:[-18,-4], M:[12,-6],
-            A:[-16,16], B:[4,18], C:[12,14], D:[-18,-6], E:[-18,-4], F:[-14,-12], G:[12,-10], H:[-16,-10] }
-  };
   function labelPos(view, name){
-    var s = scr(view, V[name]);
-    var nudge = LABEL_NUDGE[mode] && LABEL_NUDGE[mode][name];
+    var s = scr(view, task.P[name]);
+    var nudge = (mode === 'paper') && task.nudge[name];
     if(nudge) return [s[0] + nudge[0], s[1] + nudge[1]];
-    var c = scr(view, [0.5,0.5,0.5]);
+    var c = scr(view, task.centroid);
     var d = [s[0]-c[0], s[1]-c[1]], l = Math.hypot(d[0], d[1]) || 1;
-    return [s[0] + d[0]/l*17, s[1] + d[1]/l*17];
+    var r = name.indexOf('_') >= 0 ? 24 : 17;
+    return [s[0] + d[0]/l*r, s[1] + d[1]/l*r];
   }
+  // popisek s dolním indexem (S_AB) a čárkou (K')
   function drawLabel(view, name, cls, g){
     var pos = labelPos(view, name);
+    var size = labelSize();
     var t = el('text', {x:fmt(pos[0]), y:fmt(pos[1]), class:'lbl ' + (cls||''),
-      'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':fmt(labelSize())}, g);
-    t.textContent = name;
+      'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':fmt(size)}, g);
+    var parts = name.split('_');
+    t.appendChild(document.createTextNode(parts[0].replace("'", '\u2032')));
+    if(parts[1]){
+      var ts = el('tspan', {'font-size':fmt(size*0.68), dy:fmt(size*0.28)}, t);
+      ts.textContent = parts[1];
+    }
   }
 
-  // pevný výřez pro papír, aby obrázek mezi kroky „neskákal“
   function setViewBox(view){
     if(mode === 'space'){
-      var R = 1.42 * SCALE;
+      var R = (task.radius * 1.08 + 0.12) * SCALE;
       vbSide = 2*R;
       svg.setAttribute('viewBox', [-R, -R, 2*R, 2*R].map(fmt).join(' '));
       return;
     }
     var xs = [], ys = [];
-    ELEMENTS.forEach(function(e){
-      (e.seg || e.poly || [V[e.name]]).forEach(function(p){ var s = scr(view, p); xs.push(s[0]); ys.push(s[1]); });
+    task.els.forEach(function(e){
+      (e.seg || e.poly || [task.P[e.name]]).forEach(function(p){ var s = scr(view, p); xs.push(s[0]); ys.push(s[1]); });
     });
-    Object.keys(V).forEach(function(k){ var s = scr(view, V[k]); xs.push(s[0]); ys.push(s[1]); });
+    Object.keys(task.V).forEach(function(k){ var s = scr(view, task.V[k]); xs.push(s[0]); ys.push(s[1]); });
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
     var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-    var w = x1 - x0, h = y1 - y0, side = Math.max(w, h) + 90;
+    var side = Math.max(x1 - x0, y1 - y0) + 100;
     var cx = (x0 + x1)/2, cy = (y0 + y1)/2;
     vbSide = side;
     svg.setAttribute('viewBox', [cx - side/2, cy - side/2, side, side].map(fmt).join(' '));
@@ -526,48 +1103,34 @@
     while(svg.firstChild) svg.removeChild(svg.firstChild);
     var paper = (mode === 'paper');
     var view = paper ? paperView : spaceView();
+    var LAST = task.steps.length - 1;
     setViewBox(view);
 
-    var C = {
-      edge: paper ? '#2c3136' : '#212b34',
-      aux: '#5d6b76',
-      given: '#5d6b76',
-      side: '#c9581f',
-      hi: '#1e6f66'
-    };
+    var C = { edge: paper ? '#2c3136' : '#212b34', aux:'#5d6b76', side:'#c9581f', hi:'#1e6f66' };
 
     var defs = el('defs', {});
     var pat = el('pattern', {id:'hatch', width:9, height:9, patternUnits:'userSpaceOnUse', patternTransform:'rotate(35)'}, defs);
     el('line', {x1:0, y1:0, x2:0, y2:9, stroke:'#c9581f', 'stroke-width':1.3, 'stroke-opacity':0.55}, pat);
 
-    var gFaces = el('g', {});
-    var gFill = el('g', {});
-    var gFront = el('g', {});
-    var gLines = el('g', {});
-    var gPts = el('g', {});
-    var gLbl = el('g', {});
+    var gFaces = el('g', {}), gFill = el('g', {}), gFront = el('g', {});
+    var gLines = el('g', {}), gPts = el('g', {}), gLbl = el('g', {});
 
     // 3D: průsvitné stěny (zadní pod řezem, přední nad ním)
     if(!paper){
-      FACES.forEach(function(f){
-        var pts = f.map(function(k){ return V[k]; });
-        var n = cross(sub(pts[1],pts[0]), sub(pts[3],pts[0]));
-        var c = mul(add(add(pts[0],pts[1]), add(pts[2],pts[3])), 0.25);
-        var out = dot(n, sub(c, [0.5,0.5,0.5])) > 0 ? n : mul(n,-1);
-        var facing = dot(norm(out), view.toViewer);
-        var shade = Math.round(225 + 25*Math.max(0, dot(norm(out), norm([0.3,-0.5,0.8]))));
+      task.planes.forEach(function(pl){
+        var pts = pl.face.map(function(k){ return task.V[k]; });
+        var facing = dot(pl.n, view.toViewer);
+        var shade = Math.round(225 + 25*Math.max(0, dot(pl.n, norm([0.3,-0.5,0.8]))));
         el('path', {d:polyPath(view, pts), fill:'rgb(' + shade + ',' + (shade-6) + ',' + (shade-20) + ')',
           'fill-opacity': facing > 0 ? 0.28 : 0.55, stroke:'none'}, facing > 0 ? gFront : gFaces);
       });
     }
 
-    // hrany krychle
-    CUBE_EDGES.forEach(function(e){
-      drawLine(view, V[e[0]], V[e[1]], {c:C.edge, w:paper ? 1.7 : 2, dash:'7 6'}, 1, gLines);
+    task.edges.forEach(function(e){
+      drawLine(view, task.V[e[0]], task.V[e[1]], {c:C.edge, w:paper ? 1.7 : 2, dash:'7 6'}, 1, gLines);
     });
 
-    // prvky konstrukce do aktuálního kroku
-    ELEMENTS.forEach(function(e){
+    task.els.forEach(function(e){
       if(e.step > step) return;
       var isNew = (e.step === step && step > 0 && step < LAST);
       if(e.kind === 'fill'){
@@ -576,84 +1139,111 @@
         if(paper) el('path', {d:polyPath(view, e.poly), fill:'#c9581f', 'fill-opacity':0.08, stroke:'none'}, gFill);
       }else if(e.kind === 'aux' || e.kind === 'given'){
         drawLine(view, e.seg[0], e.seg[1], {c: isNew ? C.hi : C.aux, w: isNew ? 1.6 : 1.05, dash:'4 5'}, 80, gLines);
+      }else if(e.kind === 'proj'){
+        drawLine(view, e.seg[0], e.seg[1], {c: isNew ? C.hi : C.aux, w: isNew ? 1.4 : 1, always:'2 4'}, 1, gLines);
       }else if(e.kind === 'side'){
         drawLine(view, e.seg[0], e.seg[1], {c:C.side, w:3.2, dash:'8 6', halo: isNew ? C.hi : null}, 80, gLines);
       }else if(e.kind === 'point'){
-        var s = scr(view, V[e.name]);
-        var hi = isNew || (step === 0 && e.step === 0);
-        var onSection = 'PQRS'.indexOf(e.name) >= 0;
+        var s = scr(view, task.P[e.name]);
+        var hi = isNew || (step === 0 && e.step === 0 && e.role === 'given');
+        var col = hi ? C.hi : (e.role === 'sec' ? C.side : (e.role === 'aux' ? C.aux : C.edge));
         if(hi) el('circle', {cx:fmt(s[0]), cy:fmt(s[1]), r:9, fill:C.hi, 'fill-opacity':0.18}, gPts);
-        el('circle', {cx:fmt(s[0]), cy:fmt(s[1]), r:3.6,
-          fill: hi ? C.hi : (onSection ? C.side : C.edge), stroke: paper ? '#fff' : '#fbf7ee', 'stroke-width':1.2}, gPts);
-        drawLabel(view, e.name, hi ? 'hi' : (onSection ? 'sec' : ''), gLbl);
+        el('circle', {cx:fmt(s[0]), cy:fmt(s[1]), r: e.role === 'aux' ? 3 : 3.6,
+          fill:col, stroke: paper ? '#fff' : '#fbf7ee', 'stroke-width':1.2}, gPts);
+        drawLabel(view, e.name, hi ? 'hi' : (e.role === 'sec' ? 'sec' : (e.role === 'aux' ? 'aux' : '')), gLbl);
       }
     });
 
-    // popisky vrcholů
-    'ABCDEFGH'.split('').forEach(function(k){ drawLabel(view, k, '', gLbl); });
+    Object.keys(task.V).forEach(function(k){ drawLabel(view, k, '', gLbl); });
   }
 
   /* =====================================================================
-     SEZNAM KROKŮ A OVLÁDÁNÍ
+     ÚLOHA, KROKY, ZÁPIS
      ===================================================================== */
   var stepsEl = document.getElementById('steps');
-  STEPS.forEach(function(s, i){
-    var li = document.createElement('li');
-    li.className = 'step';
-    li.innerHTML = '<span class="step-connector" aria-hidden="true"></span>' +
-      '<button class="step-head" type="button" aria-expanded="false">' +
-      '<span class="step-num">' + (i+1) + '</span><span class="step-title"></span>' +
-      '<span class="step-chevron" aria-hidden="true">▸</span></button>' +
-      '<div class="step-body" hidden>' + s.html + '</div>';
-    li.querySelector('.step-head').addEventListener('click', function(){ go(i); });
-    stepsEl.appendChild(li);
-  });
   var zapisEl = document.getElementById('zapis');
-  ZAPIS.forEach(function(z){
-    var li = document.createElement('li');
-    li.dataset.step = z[0];
-    li.innerHTML = '<span>\\(' + z[1] + '\\)</span>' + (z[2] ? '<span class="zapis-note">' + z[2] + '</span>' : '');
-    zapisEl.appendChild(li);
-  });
-  if(window.renderMathInElement){
-    renderMathInElement(document.body, {
-      delimiters: [{left:'\\(', right:'\\)', display:false}, {left:'\\[', right:'\\]', display:true}]
-    });
-  }
-
+  var zadaniEl = document.getElementById('zadani');
+  var zadaniNoteEl = document.getElementById('zadani-note');
   var btnPrev = document.getElementById('btn-prev');
   var btnNext = document.getElementById('btn-next');
   var counter = document.getElementById('counter');
 
+  function typeset(node){
+    if(window.renderMathInElement){
+      renderMathInElement(node, {
+        delimiters: [{left:'\\(', right:'\\)', display:false}, {left:'\\[', right:'\\]', display:true}]
+      });
+    }
+  }
+
+  function chipLabel(id){ return id.replace(/^(\d)([a-z])$/, '$1 $2)'); }
+
+  function loadTask(t){
+    task = t;
+    zadaniEl.innerHTML = '<b>' + chipLabel(t.id) + '.</b> ' + t.zadani;
+    zadaniNoteEl.innerHTML = t.zadaniNote || '';
+    zadaniNoteEl.hidden = !t.zadaniNote;
+    stepsEl.innerHTML = '';
+    t.steps.forEach(function(s, i){
+      var li = document.createElement('li');
+      li.className = 'step';
+      li.innerHTML = '<span class="step-connector" aria-hidden="true"></span>' +
+        '<button class="step-head" type="button" aria-expanded="false">' +
+        '<span class="step-num">' + (i+1) + '</span><span class="step-title"></span>' +
+        '<span class="step-chevron" aria-hidden="true">▸</span></button>' +
+        '<div class="step-body" hidden>' + s.html + '</div>';
+      li.querySelector('.step-head').addEventListener('click', function(){ go(i); });
+      stepsEl.appendChild(li);
+    });
+    zapisEl.innerHTML = '';
+    t.zapis.forEach(function(z){
+      var li = document.createElement('li');
+      li.dataset.step = z[0];
+      li.innerHTML = '<span>\\(' + z[1] + '\\)</span>' + (z[2] ? '<span class="zapis-note">' + z[2] + '</span>' : '');
+      zapisEl.appendChild(li);
+    });
+    typeset(zadaniEl); typeset(zadaniNoteEl); typeset(stepsEl); typeset(zapisEl);
+    document.getElementById('drag-hint').textContent = 'Táhnutím myší (prstem) ' + (t.solidName === 'krychle' ? 'krychli' : t.solidName) + ' otočíte';
+    svg.setAttribute('aria-label', 'Obrázek: ' + t.solidName + ' s konstrukcí řezu');
+    Array.prototype.forEach.call(document.querySelectorAll('#task-row .chip'), function(b){
+      var on = b.dataset.id === t.id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    cam.az = DEFAULT_AZ; cam.el = DEFAULT_EL;
+    go(0);
+  }
+
   function updateSteps(){
+    var LAST = task.steps.length - 1;
     Array.prototype.forEach.call(stepsEl.children, function(li, i){
       li.classList.toggle('done', i < step);
       li.classList.toggle('open', i === step);
       li.classList.toggle('locked', i > step);
       li.querySelector('.step-body').hidden = (i !== step);
-      var head = li.querySelector('.step-head');
-      head.setAttribute('aria-expanded', i === step ? 'true' : 'false');
-      li.querySelector('.step-title').textContent = (i > step) ? 'Krok ' + (i+1) + ' — zatím skrytý' : STEPS[i].title;
+      li.querySelector('.step-head').setAttribute('aria-expanded', i === step ? 'true' : 'false');
+      li.querySelector('.step-title').textContent = (i > step) ? 'Krok ' + (i+1) + ' — zatím skrytý' : task.steps[i].title;
     });
     Array.prototype.forEach.call(zapisEl.children, function(li){
       var k = +li.dataset.step;
       li.hidden = (k > step);
       li.classList.toggle('now', k === step);
     });
+    document.getElementById('zapis-empty').hidden = Array.prototype.some.call(zapisEl.children, function(li){ return !li.hidden; });
     btnPrev.disabled = (step === 0);
     btnNext.disabled = (step === LAST);
-    counter.textContent = 'krok ' + (step+1) + ' / ' + STEPS.length;
+    counter.textContent = 'krok ' + (step+1) + ' / ' + task.steps.length;
   }
 
   function go(i){
-    step = Math.max(0, Math.min(LAST, i));
+    step = Math.max(0, Math.min(task.steps.length - 1, i));
     updateSteps();
     render();
   }
 
   btnPrev.addEventListener('click', function(){ go(step - 1); });
   btnNext.addEventListener('click', function(){ go(step + 1); });
-  document.getElementById('btn-all').addEventListener('click', function(){ go(LAST); });
+  document.getElementById('btn-all').addEventListener('click', function(){ go(task.steps.length - 1); });
   document.getElementById('btn-restart').addEventListener('click', function(){ go(0); });
   document.addEventListener('keydown', function(e){
     if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -661,16 +1251,21 @@
     if(e.key === 'ArrowLeft'){ go(step - 1); e.preventDefault(); }
   });
 
-  // výběr úlohy (zatím je hotová jen úloha 1)
+  // výběr úlohy
   var taskRow = document.getElementById('task-row');
-  for(var t = 1; t <= 9; t++){
+  TASKS.forEach(function(t){
     var b = document.createElement('button');
     b.type = 'button';
-    b.className = 'chip' + (t === 1 ? ' on' : '');
-    b.textContent = t;
-    if(t !== 1){ b.disabled = true; b.title = 'Připravujeme'; }
+    b.className = 'chip';
+    b.dataset.id = t.id;
+    b.textContent = chipLabel(t.id);
+    b.addEventListener('click', function(){
+      if(task === t) return;
+      try{ history.replaceState(null, '', '?uloha=' + t.id); }catch(err){}
+      loadTask(t);
+    });
     taskRow.appendChild(b);
-  }
+  });
 
   // přepínání zobrazení
   var tabPaper = document.getElementById('tab-paper');
@@ -714,9 +1309,14 @@
 
   window.addEventListener('resize', function(){ render(); });
 
-  go(0);
+  var m = /[?&]uloha=([0-9a-z]+)/.exec(window.location.search);
+  var start = TASKS.filter(function(t){ return m && t.id === m[1]; })[0] || TASKS[0];
+  loadTask(start);
 
-  window.__rezy = {V:V, hidden:hidden, go:go, setMode:setMode, cam:cam};
+  window.__rezy = {
+    TASKS:TASKS, hidden:hidden, go:go, setMode:setMode, cam:cam,
+    load:function(id){ loadTask(TASKS.filter(function(t){ return t.id === id; })[0]); }
+  };
 })();
 </script>
 </body>
