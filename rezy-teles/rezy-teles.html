@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Řezy těles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&family=STIX+Two+Text:ital,wght@0,400;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../spolecne/styl.css">
+<style>
+:root{
+  --paper:#f5f0e3;
+  --surface:#fffcf5;
+  --surface-2:#ece4d1;
+  --ink:#212b34;
+  --ink-soft:#5d6b76;
+  --line:rgba(33,43,52,0.12);
+  --accent:#c9581f;
+  --accent-ink:#fff8f0;
+  --success:#28794f;
+  --success-bg:#e3efe0;
+  --danger:#b3392b;
+  --danger-bg:#f5e4de;
+  --focus:#1e6f66;
+  --pencil:#2c3136;
+  --sheet:#ffffff;
+  --sheet-grid:rgba(70,120,170,0.13);
+}
+
+.wrap{ max-width:1180px; }
+
+.panel p{ margin:0 0 8px; font-size:0.9rem; line-height:1.55; }
+.panel p:last-child{ margin-bottom:0; }
+.katex{ font-size:1.04em; }
+
+/* ---------- výběr úlohy ---------- */
+.task-row{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.task-row .chip{ min-height:38px; min-width:44px; padding:5px 12px; font-family:'IBM Plex Mono', monospace; font-weight:600; }
+.task-row .chip[disabled]{ opacity:0.45; cursor:not-allowed; }
+.task-row .chip[disabled]:hover{ border-color:var(--line); }
+.zadani{ font-size:0.98rem !important; }
+
+/* ---------- rozvržení ---------- */
+.layout{
+  display:grid;
+  grid-template-columns:minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap:18px;
+  align-items:start;
+}
+@media (max-width: 860px){
+  .layout{ grid-template-columns:1fr; }
+}
+
+.stage{ padding:12px; }
+.top-tabs{ margin-bottom:12px; }
+.toptab{ padding:10px 14px; }
+
+.figure{
+  position:relative;
+  border-radius:8px;
+  overflow:hidden;
+  border:1px solid var(--line);
+  aspect-ratio: 1 / 1;
+  max-height:72vh;
+  margin:0 auto;
+}
+.figure svg{ display:block; width:100%; height:100%; }
+
+/* papír: bílý list se čtverečkováním */
+.figure.paper{
+  background:
+    linear-gradient(var(--sheet-grid) 1px, transparent 1px) 0 0/22px 22px,
+    linear-gradient(90deg, var(--sheet-grid) 1px, transparent 1px) 0 0/22px 22px,
+    var(--sheet);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), 0 2px 6px rgba(33,43,52,0.08);
+}
+/* 3D: neutrální plocha, uchopitelná myší */
+.figure.space{
+  background: radial-gradient(circle at 50% 40%, #fffdf8 0%, #f1ead9 100%);
+  cursor:grab;
+  touch-action:none;
+}
+.figure.space.dragging{ cursor:grabbing; }
+.figure .hint-overlay{
+  position:absolute; left:10px; bottom:8px;
+  font-size:0.74rem; color:var(--ink-soft);
+  background:rgba(255,252,245,0.85); border-radius:6px; padding:3px 8px;
+  pointer-events:none;
+}
+.figure .reset{
+  position:absolute; right:8px; top:8px;
+  font-size:0.78rem; padding:6px 10px; border-radius:6px;
+}
+
+.controls{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; flex-wrap:wrap; margin-top:12px;
+}
+.controls .group{ display:flex; gap:8px; flex-wrap:wrap; }
+.controls button.btn{ padding:9px 16px; }
+.controls button.btn[disabled]{ opacity:0.4; cursor:not-allowed; }
+.step-counter{
+  font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:0.95rem;
+  color:var(--ink-soft); font-variant-numeric:tabular-nums;
+}
+
+.legend{
+  display:flex; flex-wrap:wrap; gap:6px 16px;
+  margin-top:10px; font-size:0.78rem; color:var(--ink-soft);
+}
+.legend span{ display:inline-flex; align-items:center; gap:6px; }
+.legend svg{ flex:none; }
+
+/* ---------- kroky (sdílený .stepper ze styl.css) ---------- */
+.stepper{ list-style:none; margin:4px 0 0; padding:0; }
+.step:last-child .step-connector{ display:none; }
+.step.open .step-num{ background:var(--focus); border-color:var(--focus); color:#fff; }
+.step.done .step-head:hover .step-title,
+.step.locked .step-head:hover .step-title{ color:var(--accent); }
+.step.locked .step-head{ cursor:pointer; }
+.step-body .formula{
+  background:var(--surface-2); border-radius:8px;
+  padding:8px 12px; margin:8px 0; overflow-x:auto; text-align:center;
+}
+.step-body .result-box{ font-size:0.92rem; text-align:left; margin:8px 0; }
+.step-body .result-box p{ margin:0; }
+
+.note-small{ font-size:0.78rem; color:var(--ink-soft); line-height:1.5; margin-top:12px !important; }
+
+/* popisky bodů v SVG */
+.lbl{
+  font-family:'STIX Two Text', Georgia, 'Times New Roman', serif;
+  font-style:italic;
+  paint-order:stroke; stroke-linejoin:round;
+}
+.paper .lbl{ stroke:#fff; stroke-width:4px; fill:var(--pencil); }
+.space .lbl{ stroke:#fbf7ee; stroke-width:4px; fill:var(--ink); }
+.lbl.hi{ fill:var(--focus) !important; font-weight:600; }
+.lbl.sec{ fill:var(--accent) !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="brand">
+    <div class="brand-lockup">
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M6 14 L28 14 L28 36 L6 36 Z" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M6 14 L16 5 L38 5 L28 14 M38 5 L38 27 L28 36" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M17 14 L38 13 L38 22 L28 30 L6 25 Z" fill="var(--accent)" fill-opacity="0.25" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Řezy těles</h1>
+        <p>Konstrukce řezu krok za krokem — na papíře i v prostoru</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Úloha</div>
+    <div class="task-row" id="task-row" role="group" aria-label="Výběr úlohy"></div>
+    <p class="zadani"><b>1.</b> Je dána krychle \(ABCDEFGH\). Sestrojte řez krychle rovinou \(KLM\), kde \(K\) náleží polopřímce \(AB\), \(|KA| = \tfrac{3}{2}|AB|\), \(L\) leží na polopřímce \(AE\), \(|AL| = \tfrac{3}{2}|AE|\) a \(M\) náleží polopřímce \(FG\), \(|MF| = \tfrac{3}{2}|FG|\).</p>
+  </div>
+
+  <div class="layout">
+
+    <div class="panel stage">
+      <div class="top-tabs" role="tablist" aria-label="Zobrazení">
+        <button class="toptab on" id="tab-paper" role="tab" aria-selected="true" type="button">Na papíře</button>
+        <button class="toptab" id="tab-space" role="tab" aria-selected="false" type="button">3D model</button>
+      </div>
+
+      <div class="figure paper" id="figure">
+        <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Obrázek krychle s konstrukcí řezu"></svg>
+        <button class="btn reset" id="btn-reset" type="button" hidden>Výchozí pohled</button>
+        <div class="hint-overlay" id="drag-hint" hidden>Táhnutím myší (prstem) krychli otočíte</div>
+      </div>
+
+      <div class="controls">
+        <div class="group">
+          <button class="btn" id="btn-prev" type="button">← Předchozí</button>
+          <button class="btn primary" id="btn-next" type="button">Další krok →</button>
+        </div>
+        <span class="step-counter" id="counter">krok 1 / 6</span>
+        <div class="group">
+          <button class="btn ghost" id="btn-all" type="button">Celé řešení</button>
+          <button class="btn ghost" id="btn-restart" type="button">Od začátku</button>
+        </div>
+      </div>
+
+      <div class="legend" aria-hidden="true">
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#2c3136" stroke-width="1.6"/></svg>viditelná hrana</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#2c3136" stroke-width="1.4" stroke-dasharray="5 4"/></svg>neviditelná hrana</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#5d6b76" stroke-width="1"/></svg>pomocná přímka</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#c9581f" stroke-width="3"/></svg>strana řezu</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#1e6f66" stroke-width="2"/></svg>právě přidáno</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Postup konstrukce</div>
+      <ol class="stepper" id="steps"></ol>
+      <p class="note-small">Klávesy ← a → přepínají kroky. Na papíře je krychle ve volném rovnoběžném promítání (ubíhající hrany pod úhlem 45° a zkrácené na polovinu).</p>
+    </div>
+
+  </div>
+
+  <footer>Matematika — stereometrie: řezy těles</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* =====================================================================
+     GEOMETRIE (krychle o hraně 1, A je počátek, AB = osa x, AD = osa y,
+     AE = osa z)
+     ===================================================================== */
+  function add(a,b){ return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+  function sub(a,b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+  function mul(a,k){ return [a[0]*k, a[1]*k, a[2]*k]; }
+  function dot(a,b){ return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function lerp(a,b,t){ return add(a, mul(sub(b,a), t)); }
+  function norm(a){ var l = Math.sqrt(dot(a,a)); return mul(a, 1/l); }
+
+  // průsečík dvou (komplanárních) přímek p1p2 a q1q2
+  function meet(p1,p2,q1,q2){
+    var d1 = sub(p2,p1), d2 = sub(q2,q1), n = cross(d1,d2);
+    var t = dot(cross(sub(q1,p1), d2), n) / dot(n,n);
+    return lerp(p1,p2,t);
+  }
+
+  var V = {
+    A:[0,0,0], B:[1,0,0], C:[1,1,0], D:[0,1,0],
+    E:[0,0,1], F:[1,0,1], G:[1,1,1], H:[0,1,1]
+  };
+  V.K = lerp(V.A, V.B, 1.5);          // |AK| = 3/2 |AB|
+  V.L = lerp(V.A, V.E, 1.5);          // |AL| = 3/2 |AE|
+  V.M = lerp(V.F, V.G, 1.5);          // |FM| = 3/2 |FG|
+  V.P = meet(V.K, V.L, V.B, V.F);     // KL ∩ BF
+  V.Q = meet(V.K, V.L, V.E, V.F);     // KL ∩ EF
+  V.R = meet(V.Q, V.M, V.G, V.H);     // QM ∩ GH
+  V.S = meet(V.P, V.M, V.C, V.G);     // PM ∩ CG
+
+  // kontrola nezávislým způsobem: rovina KLM má rovnici 3x − y + 3z = 4,5
+  (function(){
+    var bad = [];
+    ['K','L','M','P','Q','R','S'].forEach(function(k){
+      var p = V[k], f = 3*p[0] - p[1] + 3*p[2];
+      if(Math.abs(f - 4.5) > 1e-9) bad.push(k);
+    });
+    var exp = {P:[1,0,0.5], Q:[0.5,0,1], R:[5/6,1,1], S:[1,1,5/6]};
+    Object.keys(exp).forEach(function(k){
+      if(Math.max.apply(null, sub(V[k], exp[k]).map(Math.abs)) > 1e-9) bad.push(k + '(poloha)');
+    });
+    if(bad.length) console.error('Řezy těles: nesedí body', bad);
+  })();
+
+  var CUBE_EDGES = ['AB','BC','CD','DA','EF','FG','GH','HE','AE','BF','CG','DH'];
+  var FACES = [ // vrcholy stěn po obvodu
+    ['A','B','F','E'], ['B','C','G','F'], ['C','D','H','G'],
+    ['D','A','E','H'], ['A','B','C','D'], ['E','F','G','H']
+  ];
+
+  /* =====================================================================
+     PRVKY KONSTRUKCE — každý patří ke kroku (0 až 5)
+     kind: 'given' (polopřímka zadání), 'aux' (pomocná přímka),
+           'side' (strana řezu), 'point', 'fill'
+     ===================================================================== */
+  function ext(a,b,t0,t1){ return [lerp(V[a],V[b],t0), lerp(V[a],V[b],t1)]; }
+  var ELEMENTS = [
+    {step:0, kind:'given', seg:[V.B, V.K]},
+    {step:0, kind:'given', seg:[V.E, V.L]},
+    {step:0, kind:'given', seg:[V.G, V.M]},
+    {step:0, kind:'point', name:'K'},
+    {step:0, kind:'point', name:'L'},
+    {step:0, kind:'point', name:'M'},
+
+    {step:1, kind:'aux',  seg:ext('K','L',-0.14,1.14)},
+    {step:1, kind:'side', seg:[V.P, V.Q]},
+    {step:1, kind:'point', name:'P'},
+    {step:1, kind:'point', name:'Q'},
+
+    {step:2, kind:'aux',  seg:ext('Q','M',-0.25,1.12)},
+    {step:2, kind:'side', seg:[V.Q, V.R]},
+    {step:2, kind:'point', name:'R'},
+
+    {step:3, kind:'aux',  seg:ext('P','M',-0.22,1.12)},
+    {step:3, kind:'side', seg:[V.P, V.S]},
+    {step:3, kind:'point', name:'S'},
+
+    {step:4, kind:'side', seg:[V.R, V.S]},
+
+    {step:5, kind:'fill', poly:[V.P, V.Q, V.R, V.S]}
+  ];
+
+  /* =====================================================================
+     TEXTY KROKŮ
+     ===================================================================== */
+  var STEPS = [
+    {title:'Zadané body K, L, M',
+     html:'<p>Narýsujeme krychli \\(ABCDEFGH\\) o hraně \\(a\\). Bod \\(K\\) leží na polopřímce \\(AB\\) za bodem \\(B\\): \\(|AK| = \\tfrac32 a\\), tedy \\(|BK| = \\tfrac12 a\\). Stejně tak \\(L\\) leží na polopřímce \\(AE\\) za bodem \\(E\\) a \\(M\\) na polopřímce \\(FG\\) za bodem \\(G\\), vždy ve vzdálenosti \\(\\tfrac12 a\\) za vrcholem.</p>' +
+          '<p>Všechny tři body leží <b>vně krychle</b> — řez proto musíme hledat pomocí přímek v rovinách stěn.</p>'},
+    {title:'Přední stěna ABFE',
+     html:'<p>Body \\(K\\) i \\(L\\) leží v rovině přední stěny \\(ABF\\). Přímka \\(KL\\) je tedy průsečnicí roviny řezu s rovinou \\(ABF\\).</p>' +
+          '<div class="formula">\\(K, L \\in ABF \\;\\Rightarrow\\; P = KL \\cap BF,\\quad Q = KL \\cap EF\\)</div>' +
+          '<p>Úsečka \\(PQ\\) je první strana řezu.</p>'},
+    {title:'Horní podstava EFGH',
+     html:'<p>Bod \\(M\\) leží na přímce \\(FG\\), a tedy v rovině horní podstavy \\(EFG\\). V této rovině leží i bod \\(Q\\) z předchozího kroku.</p>' +
+          '<div class="formula">\\(Q, M \\in EFG \\;\\Rightarrow\\; R = QM \\cap GH\\)</div>' +
+          '<p>Úsečka \\(QR\\) je další strana řezu.</p>'},
+    {title:'Pravá boční stěna BCGF',
+     html:'<p>Přímka \\(FG\\) je současně hranou pravé boční stěny, proto \\(M\\) leží i v rovině \\(BCG\\). Leží v ní také bod \\(P\\), protože \\(P \\in BF\\).</p>' +
+          '<div class="formula">\\(P, M \\in BCG \\;\\Rightarrow\\; S = PM \\cap CG\\)</div>' +
+          '<p>Úsečka \\(PS\\) je další strana řezu.</p>'},
+    {title:'Zadní stěna CDHG',
+     html:'<p>Body \\(R\\) a \\(S\\) leží oba v rovině zadní stěny \\(CDH\\), stačí je spojit.</p>' +
+          '<p><b>Kontrola:</b> stěny \\(ABFE\\) a \\(CDHG\\) jsou rovnoběžné, rovina řezu je proto protíná v rovnoběžných přímkách:</p>' +
+          '<div class="formula">\\(RS \\parallel PQ\\)</div>' +
+          '<p>Zadní stěna je při pohledu na obrázek neviditelná, proto stranu \\(RS\\) rýsujeme čárkovaně.</p>'},
+    {title:'Řez krychle',
+     html:'<p>Řezem krychle rovinou \\(KLM\\) je čtyřúhelník \\(PQRS\\). Protože \\(PQ \\parallel RS\\), jde o <b>lichoběžník</b>.</p>' +
+          '<div class="result-box"><p>\\(P\\) je střed hrany \\(BF\\), \\(Q\\) je střed hrany \\(EF\\),<br>' +
+          '\\(|GR| : |RH| = 1 : 5\\), \\(\\;|GS| : |SC| = 1 : 5\\).</p></div>' +
+          '<p class="note-small">Proč jsou \\(P\\), \\(Q\\) středy hran? Trojúhelník \\(AKL\\) je pravoúhlý rovnoramenný, takže i trojúhelník \\(BKP\\) je rovnoramenný a \\(|BP| = |BK| = \\tfrac12 a\\). Poloha \\(R\\) plyne z podobnosti trojúhelníků v rovině \\(EFG\\): \\(|GR| = \\tfrac13 |FQ| = \\tfrac16 a\\).</p>'}
+  ];
+  var LAST = STEPS.length - 1;
+
+  /* =====================================================================
+     PROMÍTÁNÍ
+     ===================================================================== */
+  var OBL_K = 0.5 * Math.SQRT1_2;   // q = 1/2, ω = 45°
+  var paperView = {
+    proj: function(p){ return [p[0] + OBL_K*p[1], p[2] + OBL_K*p[1]]; },
+    toViewer: norm([OBL_K, -1, OBL_K])
+  };
+
+  var DEFAULT_AZ = 0.42, DEFAULT_EL = 0.36;
+  var cam = {az:DEFAULT_AZ, el:DEFAULT_EL};
+  var CENTER = [0.62, 0.62, 0.62];
+  function spaceView(){
+    var ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+    var v = [sa*ce, -ca*ce, se];
+    var r = [ca, sa, 0];
+    var u = cross(v, r);
+    return {
+      proj: function(p){ var q = sub(p, CENTER); return [dot(q,r), dot(q,u)]; },
+      depth: function(p){ return dot(sub(p, CENTER), v); },
+      toViewer: v
+    };
+  }
+
+  // je bod p zakrytý krychlí při pohledu ve směru -v ?
+  function hidden(p, v){
+    var o = add(p, mul(v, 1e-6));
+    var tmin = 1e-9, tmax = Infinity;
+    for(var i = 0; i < 3; i++){
+      if(Math.abs(v[i]) < 1e-12){
+        if(o[i] <= 1e-9 || o[i] >= 1 - 1e-9) return false;
+      }else{
+        var t1 = (0 - o[i]) / v[i], t2 = (1 - o[i]) / v[i];
+        if(t1 > t2){ var tt = t1; t1 = t2; t2 = tt; }
+        if(t1 > tmin) tmin = t1;
+        if(t2 < tmax) tmax = t2;
+      }
+    }
+    return tmax - tmin > 1e-7;
+  }
+
+  /* =====================================================================
+     KRESLENÍ DO SVG
+     ===================================================================== */
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('svg');
+  var figure = document.getElementById('figure');
+  var SCALE = 300;   // px na jednotku (hranu krychle)
+
+  function el(name, attrs, parent){
+    var e = document.createElementNS(NS, name);
+    for(var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e);
+    return e;
+  }
+  function fmt(n){ return (Math.round(n*100)/100).toString(); }
+
+  var mode = 'paper';
+  var vbSide = 600;
+  // velikost písma popisků: na úzkém displeji alespoň 13 px
+  function labelSize(){
+    var w = svg.clientWidth || 600;
+    return Math.max(19, 13 * vbSide / w);
+  }
+  var step = 0;
+
+  // přepočet 2D souřadnic (y nahoru) na souřadnice SVG
+  function scr(view, p){ var q = view.proj(p); return [q[0]*SCALE, -q[1]*SCALE]; }
+
+  // úsečku rozdělí na viditelné a neviditelné úseky
+  function splitVisibility(view, a, b, n){
+    var runs = [], cur = null;
+    for(var i = 0; i < n; i++){
+      var t0 = i/n, t1 = (i+1)/n;
+      var h = hidden(lerp(a,b,(t0+t1)/2), view.toViewer);
+      if(cur && cur.h === h){ cur.t1 = t1; }
+      else{ cur = {h:h, t0:t0, t1:t1}; runs.push(cur); }
+    }
+    return runs.map(function(r){ return {h:r.h, a:lerp(a,b,r.t0), b:lerp(a,b,r.t1)}; });
+  }
+
+  function drawLine(view, a, b, style, n, g){
+    splitVisibility(view, a, b, n).forEach(function(run){
+      var p = scr(view, run.a), q = scr(view, run.b);
+      if(style.halo){
+        el('line', {x1:fmt(p[0]), y1:fmt(p[1]), x2:fmt(q[0]), y2:fmt(q[1]),
+          stroke:style.halo, 'stroke-width':style.w + 7, 'stroke-linecap':'round', 'stroke-opacity':0.22}, g);
+      }
+      var attrs = {x1:fmt(p[0]), y1:fmt(p[1]), x2:fmt(q[0]), y2:fmt(q[1]),
+        stroke:style.c, 'stroke-width':style.w, 'stroke-linecap':'round'};
+      if(run.h) attrs['stroke-dasharray'] = style.dash || '7 6';
+      el('line', attrs, g);
+    });
+  }
+
+  function polyPath(view, pts){
+    return pts.map(function(p, i){ var s = scr(view, p); return (i ? 'L' : 'M') + fmt(s[0]) + ' ' + fmt(s[1]); }).join(' ') + ' Z';
+  }
+
+  // umístění popisku: odsunout od středu krychle
+  var LABEL_NUDGE = {
+    paper:{ P:[16,4], Q:[-6,-14], R:[-4,-14], S:[14,8], K:[-14,14], L:[-18,-4], M:[12,-6],
+            A:[-16,16], B:[4,18], C:[12,14], D:[-18,-6], E:[-18,-4], F:[-14,-12], G:[12,-10], H:[-16,-10] }
+  };
+  function labelPos(view, name){
+    var s = scr(view, V[name]);
+    var nudge = LABEL_NUDGE[mode] && LABEL_NUDGE[mode][name];
+    if(nudge) return [s[0] + nudge[0], s[1] + nudge[1]];
+    var c = scr(view, [0.5,0.5,0.5]);
+    var d = [s[0]-c[0], s[1]-c[1]], l = Math.hypot(d[0], d[1]) || 1;
+    return [s[0] + d[0]/l*17, s[1] + d[1]/l*17];
+  }
+  function drawLabel(view, name, cls, g){
+    var pos = labelPos(view, name);
+    var t = el('text', {x:fmt(pos[0]), y:fmt(pos[1]), class:'lbl ' + (cls||''),
+      'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':fmt(labelSize())}, g);
+    t.textContent = name;
+  }
+
+  // pevný výřez pro papír, aby obrázek mezi kroky „neskákal“
+  function setViewBox(view){
+    if(mode === 'space'){
+      var R = 1.42 * SCALE;
+      vbSide = 2*R;
+      svg.setAttribute('viewBox', [-R, -R, 2*R, 2*R].map(fmt).join(' '));
+      return;
+    }
+    var xs = [], ys = [];
+    ELEMENTS.forEach(function(e){
+      (e.seg || e.poly || [V[e.name]]).forEach(function(p){ var s = scr(view, p); xs.push(s[0]); ys.push(s[1]); });
+    });
+    Object.keys(V).forEach(function(k){ var s = scr(view, V[k]); xs.push(s[0]); ys.push(s[1]); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var w = x1 - x0, h = y1 - y0, side = Math.max(w, h) + 90;
+    var cx = (x0 + x1)/2, cy = (y0 + y1)/2;
+    vbSide = side;
+    svg.setAttribute('viewBox', [cx - side/2, cy - side/2, side, side].map(fmt).join(' '));
+  }
+
+  function render(){
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    var paper = (mode === 'paper');
+    var view = paper ? paperView : spaceView();
+    setViewBox(view);
+
+    var C = {
+      edge: paper ? '#2c3136' : '#212b34',
+      aux: '#5d6b76',
+      given: '#5d6b76',
+      side: '#c9581f',
+      hi: '#1e6f66'
+    };
+
+    var defs = el('defs', {});
+    var pat = el('pattern', {id:'hatch', width:9, height:9, patternUnits:'userSpaceOnUse', patternTransform:'rotate(35)'}, defs);
+    el('line', {x1:0, y1:0, x2:0, y2:9, stroke:'#c9581f', 'stroke-width':1.3, 'stroke-opacity':0.55}, pat);
+
+    var gFaces = el('g', {});
+    var gFill = el('g', {});
+    var gFront = el('g', {});
+    var gLines = el('g', {});
+    var gPts = el('g', {});
+    var gLbl = el('g', {});
+
+    // 3D: průsvitné stěny (zadní pod řezem, přední nad ním)
+    if(!paper){
+      FACES.forEach(function(f){
+        var pts = f.map(function(k){ return V[k]; });
+        var n = cross(sub(pts[1],pts[0]), sub(pts[3],pts[0]));
+        var c = mul(add(add(pts[0],pts[1]), add(pts[2],pts[3])), 0.25);
+        var out = dot(n, sub(c, [0.5,0.5,0.5])) > 0 ? n : mul(n,-1);
+        var facing = dot(norm(out), view.toViewer);
+        var shade = Math.round(225 + 25*Math.max(0, dot(norm(out), norm([0.3,-0.5,0.8]))));
+        el('path', {d:polyPath(view, pts), fill:'rgb(' + shade + ',' + (shade-6) + ',' + (shade-20) + ')',
+          'fill-opacity': facing > 0 ? 0.28 : 0.55, stroke:'none'}, facing > 0 ? gFront : gFaces);
+      });
+    }
+
+    // hrany krychle
+    CUBE_EDGES.forEach(function(e){
+      drawLine(view, V[e[0]], V[e[1]], {c:C.edge, w:paper ? 1.7 : 2, dash:'7 6'}, 1, gLines);
+    });
+
+    // prvky konstrukce do aktuálního kroku
+    ELEMENTS.forEach(function(e){
+      if(e.step > step) return;
+      var isNew = (e.step === step && step > 0 && step < LAST);
+      if(e.kind === 'fill'){
+        el('path', {d:polyPath(view, e.poly), fill: paper ? 'url(#hatch)' : '#c9581f',
+          'fill-opacity': paper ? 1 : 0.38, stroke:'none'}, gFill);
+        if(paper) el('path', {d:polyPath(view, e.poly), fill:'#c9581f', 'fill-opacity':0.08, stroke:'none'}, gFill);
+      }else if(e.kind === 'aux' || e.kind === 'given'){
+        drawLine(view, e.seg[0], e.seg[1], {c: isNew ? C.hi : C.aux, w: isNew ? 1.6 : 1.05, dash:'4 5'}, 80, gLines);
+      }else if(e.kind === 'side'){
+        drawLine(view, e.seg[0], e.seg[1], {c:C.side, w:3.2, dash:'8 6', halo: isNew ? C.hi : null}, 80, gLines);
+      }else if(e.kind === 'point'){
+        var s = scr(view, V[e.name]);
+        var hi = isNew || (step === 0 && e.step === 0);
+        var onSection = 'PQRS'.indexOf(e.name) >= 0;
+        if(hi) el('circle', {cx:fmt(s[0]), cy:fmt(s[1]), r:9, fill:C.hi, 'fill-opacity':0.18}, gPts);
+        el('circle', {cx:fmt(s[0]), cy:fmt(s[1]), r:3.6,
+          fill: hi ? C.hi : (onSection ? C.side : C.edge), stroke: paper ? '#fff' : '#fbf7ee', 'stroke-width':1.2}, gPts);
+        drawLabel(view, e.name, hi ? 'hi' : (onSection ? 'sec' : ''), gLbl);
+      }
+    });
+
+    // popisky vrcholů
+    'ABCDEFGH'.split('').forEach(function(k){ drawLabel(view, k, '', gLbl); });
+  }
+
+  /* =====================================================================
+     SEZNAM KROKŮ A OVLÁDÁNÍ
+     ===================================================================== */
+  var stepsEl = document.getElementById('steps');
+  STEPS.forEach(function(s, i){
+    var li = document.createElement('li');
+    li.className = 'step';
+    li.innerHTML = '<span class="step-connector" aria-hidden="true"></span>' +
+      '<button class="step-head" type="button" aria-expanded="false">' +
+      '<span class="step-num">' + (i+1) + '</span><span class="step-title"></span>' +
+      '<span class="step-chevron" aria-hidden="true">▸</span></button>' +
+      '<div class="step-body" hidden>' + s.html + '</div>';
+    li.querySelector('.step-head').addEventListener('click', function(){ go(i); });
+    stepsEl.appendChild(li);
+  });
+  if(window.renderMathInElement){
+    renderMathInElement(document.body, {
+      delimiters: [{left:'\\(', right:'\\)', display:false}, {left:'\\[', right:'\\]', display:true}]
+    });
+  }
+
+  var btnPrev = document.getElementById('btn-prev');
+  var btnNext = document.getElementById('btn-next');
+  var counter = document.getElementById('counter');
+
+  function updateSteps(){
+    Array.prototype.forEach.call(stepsEl.children, function(li, i){
+      li.classList.toggle('done', i < step);
+      li.classList.toggle('open', i === step);
+      li.classList.toggle('locked', i > step);
+      li.querySelector('.step-body').hidden = (i !== step);
+      var head = li.querySelector('.step-head');
+      head.setAttribute('aria-expanded', i === step ? 'true' : 'false');
+      li.querySelector('.step-title').textContent = (i > step) ? 'Krok ' + (i+1) + ' — zatím skrytý' : STEPS[i].title;
+    });
+    btnPrev.disabled = (step === 0);
+    btnNext.disabled = (step === LAST);
+    counter.textContent = 'krok ' + (step+1) + ' / ' + STEPS.length;
+  }
+
+  function go(i){
+    step = Math.max(0, Math.min(LAST, i));
+    updateSteps();
+    render();
+  }
+
+  btnPrev.addEventListener('click', function(){ go(step - 1); });
+  btnNext.addEventListener('click', function(){ go(step + 1); });
+  document.getElementById('btn-all').addEventListener('click', function(){ go(LAST); });
+  document.getElementById('btn-restart').addEventListener('click', function(){ go(0); });
+  document.addEventListener('keydown', function(e){
+    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.key === 'ArrowRight'){ go(step + 1); e.preventDefault(); }
+    if(e.key === 'ArrowLeft'){ go(step - 1); e.preventDefault(); }
+  });
+
+  // výběr úlohy (zatím je hotová jen úloha 1)
+  var taskRow = document.getElementById('task-row');
+  for(var t = 1; t <= 9; t++){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (t === 1 ? ' on' : '');
+    b.textContent = t;
+    if(t !== 1){ b.disabled = true; b.title = 'Připravujeme'; }
+    taskRow.appendChild(b);
+  }
+
+  // přepínání zobrazení
+  var tabPaper = document.getElementById('tab-paper');
+  var tabSpace = document.getElementById('tab-space');
+  var btnReset = document.getElementById('btn-reset');
+  var dragHint = document.getElementById('drag-hint');
+  function setMode(m){
+    mode = m;
+    tabPaper.classList.toggle('on', m === 'paper');
+    tabSpace.classList.toggle('on', m === 'space');
+    tabPaper.setAttribute('aria-selected', m === 'paper');
+    tabSpace.setAttribute('aria-selected', m === 'space');
+    figure.className = 'figure ' + m;
+    btnReset.hidden = (m !== 'space');
+    dragHint.hidden = (m !== 'space');
+    render();
+  }
+  tabPaper.addEventListener('click', function(){ setMode('paper'); });
+  tabSpace.addEventListener('click', function(){ setMode('space'); });
+  btnReset.addEventListener('click', function(){ cam.az = DEFAULT_AZ; cam.el = DEFAULT_EL; render(); });
+
+  // otáčení 3D modelu tažením
+  var drag = null;
+  figure.addEventListener('pointerdown', function(e){
+    if(mode !== 'space' || e.target === btnReset) return;
+    drag = {x:e.clientX, y:e.clientY, az:cam.az, el:cam.el};
+    figure.setPointerCapture(e.pointerId);
+    figure.classList.add('dragging');
+  });
+  figure.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    var k = 1.2 * Math.PI / figure.clientWidth;
+    cam.az = drag.az - (e.clientX - drag.x) * k;
+    cam.el = Math.max(-1.45, Math.min(1.45, drag.el + (e.clientY - drag.y) * k));
+    render();
+  });
+  function endDrag(){ drag = null; figure.classList.remove('dragging'); }
+  figure.addEventListener('pointerup', endDrag);
+  figure.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', function(){ render(); });
+
+  go(0);
+
+  window.__rezy = {V:V, hidden:hidden, go:go, setMode:setMode, cam:cam};
+})();
+</script>
+</body>
+</html>
