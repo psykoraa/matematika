@@ -69,6 +69,30 @@
   margin:0 auto;
 }
 .figure svg{ display:block; width:100%; height:100%; }
+.figure, .figure svg, .figure text{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
+/* ---------- zápis konstrukce ---------- */
+.zapis{
+  list-style:none; margin:0; padding:0; counter-reset:zapis;
+  font-size:0.95rem;
+}
+.zapis li{
+  counter-increment:zapis;
+  display:flex; gap:10px; align-items:baseline;
+  padding:4px 8px; border-radius:6px;
+}
+.zapis li::before{
+  content:counter(zapis) ".";
+  flex:none; min-width:1.8em; text-align:right;
+  font-family:'IBM Plex Mono', monospace; font-size:0.82rem; font-weight:600;
+  color:var(--ink-soft);
+}
+.zapis li[hidden]{ display:none; }
+.zapis li.now{ background:rgba(30,111,102,0.10); }
+.zapis li.now::before{ color:var(--focus); }
+.zapis .zapis-note{ font-size:0.8rem; color:var(--ink-soft); margin-left:auto; padding-left:8px; white-space:nowrap; }
+.zapis-empty{ font-size:0.85rem; color:var(--ink-soft); margin:0; }
+.side-col{ display:flex; flex-direction:column; }
 
 /* papír: bílý list se čtverečkováním */
 .figure.paper{
@@ -202,10 +226,17 @@
       </div>
     </div>
 
+    <div class="side-col">
     <div class="panel">
       <div class="panel-title">Postup konstrukce</div>
       <ol class="stepper" id="steps"></ol>
       <p class="note-small">Klávesy ← a → přepínají kroky. Na papíře je krychle ve volném rovnoběžném promítání (ubíhající hrany pod úhlem 45° a zkrácené na polovinu).</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Zápis konstrukce</div>
+      <ol class="zapis" id="zapis"></ol>
+    </div>
     </div>
 
   </div>
@@ -309,15 +340,15 @@
           '<p>Všechny tři body leží <b>vně krychle</b> — řez proto musíme hledat pomocí přímek v rovinách stěn.</p>'},
     {title:'Přední stěna ABFE',
      html:'<p>Body \\(K\\) i \\(L\\) leží v rovině přední stěny \\(ABF\\). Přímka \\(KL\\) je tedy průsečnicí roviny řezu s rovinou \\(ABF\\).</p>' +
-          '<div class="formula">\\(K, L \\in ABF \\;\\Rightarrow\\; P = KL \\cap BF,\\quad Q = KL \\cap EF\\)</div>' +
+          '<div class="formula">\\(K, L \\in ABF \\;\\Rightarrow\\; P \\in KL \\cap BF,\\quad Q \\in KL \\cap EF\\)</div>' +
           '<p>Úsečka \\(PQ\\) je první strana řezu.</p>'},
     {title:'Horní podstava EFGH',
      html:'<p>Bod \\(M\\) leží na přímce \\(FG\\), a tedy v rovině horní podstavy \\(EFG\\). V této rovině leží i bod \\(Q\\) z předchozího kroku.</p>' +
-          '<div class="formula">\\(Q, M \\in EFG \\;\\Rightarrow\\; R = QM \\cap GH\\)</div>' +
+          '<div class="formula">\\(Q, M \\in EFG \\;\\Rightarrow\\; R \\in QM \\cap GH\\)</div>' +
           '<p>Úsečka \\(QR\\) je další strana řezu.</p>'},
     {title:'Pravá boční stěna BCGF',
      html:'<p>Přímka \\(FG\\) je současně hranou pravé boční stěny, proto \\(M\\) leží i v rovině \\(BCG\\). Leží v ní také bod \\(P\\), protože \\(P \\in BF\\).</p>' +
-          '<div class="formula">\\(P, M \\in BCG \\;\\Rightarrow\\; S = PM \\cap CG\\)</div>' +
+          '<div class="formula">\\(P, M \\in BCG \\;\\Rightarrow\\; S \\in PM \\cap CG\\)</div>' +
           '<p>Úsečka \\(PS\\) je další strana řezu.</p>'},
     {title:'Zadní stěna CDHG',
      html:'<p>Body \\(R\\) a \\(S\\) leží oba v rovině zadní stěny \\(CDH\\), stačí je spojit.</p>' +
@@ -331,6 +362,25 @@
           '<p class="note-small">Proč jsou \\(P\\), \\(Q\\) středy hran? Trojúhelník \\(AKL\\) je pravoúhlý rovnoramenný, takže i trojúhelník \\(BKP\\) je rovnoramenný a \\(|BP| = |BK| = \\tfrac12 a\\). Poloha \\(R\\) plyne z podobnosti trojúhelníků v rovině \\(EFG\\): \\(|GR| = \\tfrac13 |FQ| = \\tfrac16 a\\).</p>'}
   ];
   var LAST = STEPS.length - 1;
+
+  /* symbolický zápis konstrukce: [krok, zápis, poznámka] */
+  var ZAPIS = [
+    [0, 'K;\\ K \\in {\\mapsto}\\!AB,\\ |AK| = \\tfrac32 |AB|', ''],
+    [0, 'L;\\ L \\in {\\mapsto}\\!AE,\\ |AL| = \\tfrac32 |AE|', ''],
+    [0, 'M;\\ M \\in {\\mapsto}\\!FG,\\ |FM| = \\tfrac32 |FG|', ''],
+    [1, '\\overleftrightarrow{KL}', 'v rovině ABF'],
+    [1, 'P;\\ P \\in \\overleftrightarrow{KL} \\cap BF', ''],
+    [1, 'Q;\\ Q \\in \\overleftrightarrow{KL} \\cap EF', ''],
+    [1, 'PQ', 'strana řezu'],
+    [2, '\\overleftrightarrow{QM}', 'v rovině EFG'],
+    [2, 'R;\\ R \\in \\overleftrightarrow{QM} \\cap GH', ''],
+    [2, 'QR', 'strana řezu'],
+    [3, '\\overleftrightarrow{PM}', 'v rovině BCG'],
+    [3, 'S;\\ S \\in \\overleftrightarrow{PM} \\cap CG', ''],
+    [3, 'PS', 'strana řezu'],
+    [4, 'RS,\\ RS \\parallel PQ', 'strana řezu'],
+    [5, '\\text{čtyřúhelník } PQRS', 'řez']
+  ];
 
   /* =====================================================================
      PROMÍTÁNÍ
@@ -558,6 +608,13 @@
     li.querySelector('.step-head').addEventListener('click', function(){ go(i); });
     stepsEl.appendChild(li);
   });
+  var zapisEl = document.getElementById('zapis');
+  ZAPIS.forEach(function(z){
+    var li = document.createElement('li');
+    li.dataset.step = z[0];
+    li.innerHTML = '<span>\\(' + z[1] + '\\)</span>' + (z[2] ? '<span class="zapis-note">' + z[2] + '</span>' : '');
+    zapisEl.appendChild(li);
+  });
   if(window.renderMathInElement){
     renderMathInElement(document.body, {
       delimiters: [{left:'\\(', right:'\\)', display:false}, {left:'\\[', right:'\\]', display:true}]
@@ -577,6 +634,11 @@
       var head = li.querySelector('.step-head');
       head.setAttribute('aria-expanded', i === step ? 'true' : 'false');
       li.querySelector('.step-title').textContent = (i > step) ? 'Krok ' + (i+1) + ' — zatím skrytý' : STEPS[i].title;
+    });
+    Array.prototype.forEach.call(zapisEl.children, function(li){
+      var k = +li.dataset.step;
+      li.hidden = (k > step);
+      li.classList.toggle('now', k === step);
     });
     btnPrev.disabled = (step === 0);
     btnNext.disabled = (step === LAST);
@@ -634,6 +696,7 @@
   var drag = null;
   figure.addEventListener('pointerdown', function(e){
     if(mode !== 'space' || e.target === btnReset) return;
+    e.preventDefault();
     drag = {x:e.clientX, y:e.clientY, az:cam.az, el:cam.el};
     figure.setPointerCapture(e.pointerId);
     figure.classList.add('dragging');
