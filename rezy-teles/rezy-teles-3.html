@@ -364,40 +364,42 @@
     t.pt('M', t.at('A','V',0.6));
     t.pt('X', t.x('p1','p2','A','B'));
     t.pt('Q', t.x('X','M','B','V'));
-    t.pt('R', t.px('Q','B','C','C','V'));
+    t.pt('Y', t.x('p1','p2','B','D'));
+    t.pt('T', t.x('Y','Q','D','V'));
     t.pt('Z', t.x('p1','p2','C','D'));
-    t.pt('T', t.x('Z','R','D','V'));
+    t.pt('R', t.x('Z','T','C','V'));
     t.line(0,'p1','p2',-0.5,1.5); t.tag(0,'p');
     t.point(0,'M','given');
     t.line(1,'A','X',0,1.12); t.point(1,'X','aux');
     t.line(1,'X','M',-0.04,1.1); t.side(1,'M','Q'); t.point(1,'Q','sec');
-    t.line(2,'Q','R',-0.25,1.25); t.side(2,'Q','R'); t.point(2,'R','sec');
+    t.line(2,'D','Y',0,1.08); t.point(2,'Y','aux');
+    t.line(2,'Y','T',-0.04,1.08); t.side(2,'T','M'); t.point(2,'T','sec');
     t.line(3,'D','Z',0,1.1); t.point(3,'Z','aux');
-    t.line(3,'Z','T',-0.04,1.08); t.side(3,'R','T'); t.point(3,'T','sec');
-    t.side(4,'T','M');
+    t.line(3,'Z','T',-0.04,1.08); t.side(3,'R','T'); t.point(3,'R','sec');
+    t.side(4,'Q','R');
     t.fill(5,['M','Q','R','T']);
     t.check = {plane:['M','p1','p2'], on:{M:'AV', Q:'BV', R:'CV', T:'DV'}, poly:['M','Q','R','T']};
     t.steps = [
       {title:'Zadaný bod M a přímka p', html:String.raw`<p>Rovina řezu je určena bodem \(M\) na hraně \(AV\) a přímkou \(p\) v rovině podstavy. Přímka \(p\) je tedy přímo <b>průsečnicí roviny řezu s rovinou podstavy</b>; podstavu neprotíná, proto podstava žádnou stranu řezu neobsahuje.</p>`},
       {title:'Stěna ABV', html:String.raw`<p>Přímka \(p\) protne prodlouženou hranu \(AB\) v bodě \(X\), který leží v rovině řezu i v rovině stěny \(ABV\).</p><div class="formula">\(X \in p \cap \overleftrightarrow{AB};\quad X, M \in ABV \;\Rightarrow\; Q \in XM \cap BV\)</div><p>Úsečka \(MQ\) je strana řezu.</p>`},
-      {title:'Stěna BCV', html:String.raw`<p>Přímka \(p\) je rovnoběžná s \(BC\), rovina řezu je proto rovnoběžná s přímkou \(BC\) a stěnu \(BCV\) protíná v rovnoběžce s \(BC\):</p><div class="formula">\(Q \in q,\ q \parallel BC \;\Rightarrow\; R \in q \cap CV\)</div><p>Úsečka \(QR\) je strana řezu.</p>`},
-      {title:'Stěna CDV', html:String.raw`<p>Přímka \(p\) protne prodlouženou hranu \(DC\) v bodě \(Z\).</p><div class="formula">\(Z \in p \cap \overleftrightarrow{CD};\quad Z, R \in CDV \;\Rightarrow\; T \in ZR \cap DV\)</div><p>Úsečka \(RT\) je strana řezu.</p>`},
-      {title:'Stěna DAV', html:String.raw`<p>Spojíme \(T\) a \(M\).</p><p class="note-small">Přímka \(p\) protíná přímku \(AD\) příliš daleko, proto jsme bod \(T\) hledali přes stěnu \(CDV\).</p>`},
+      {title:'Pomocná rovina BDV', html:String.raw`<p>Přímka \(p\) je rovnoběžná s \(BC\) a přímku \(AD\) protíná až velmi daleko, ve stěnách \(BCV\) a \(DAV\) proto druhý bod nezískáme. Prodloužíme úhlopříčku \(DB\) za vrchol \(B\): bod \(Y = p \cap DB\) leží v rovině řezu i v úhlopříčné rovině \(BDV\), v níž leží také bod \(Q\).</p><div class="formula">\(Y \in p \cap \overleftrightarrow{BD};\quad Y, Q \in BDV \;\Rightarrow\; T \in YQ \cap DV\)</div><p>Body \(T\) a \(M\) leží ve stěně \(DAV\), úsečka \(TM\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna CDV', html:String.raw`<p>Přímka \(p\) protne prodlouženou hranu \(DC\) v bodě \(Z\).</p><div class="formula">\(Z \in p \cap \overleftrightarrow{CD};\quad Z, T \in CDV \;\Rightarrow\; R \in ZT \cap CV\)</div><p>Úsečka \(RT\) je strana řezu.</p>`},
+      {title:'Stěna BCV', html:String.raw`<p>Spojíme \(Q\) a \(R\).</p><p><b>Kontrola:</b> \(p \parallel BC\), proto musí vyjít \(QR \parallel BC\).</p>`},
       {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(MQRT\).</p><div class="result-box"><p>\(|BQ| : |QV| = |CR| : |RV| = 2 : 5\), \(\;|DT| : |TV| = 5 : 4\).</p></div><p class="note-small">Ověření Menelaovou větou: v \(\triangle ABV\) je podle obrázku \(|AX| : |XB| = 15 : 4\), takže \(\tfrac{|AX|}{|XB|}\cdot\tfrac{|BQ|}{|QV|}\cdot\tfrac{|VM|}{|MA|} = \tfrac{15}{4}\cdot\tfrac25\cdot\tfrac23 = 1\); v \(\triangle CDV\) je \(|DZ| : |ZC| = 25 : 8\), takže \(\tfrac{25}{8}\cdot\tfrac25\cdot\tfrac{|VT|}{|TD|} = 1\) a \(|VT| : |TD| = 4 : 5\).</p>`}
     ];
     t.zapis = [
       [0, String.raw`M;\ M \in AV`],
-      [0, String.raw`p;\ p \subset ABC,\ p \parallel BC`],
+      [0, String.raw`p;\ p \subset ABC`],
       [1, String.raw`X;\ X \in p \cap \overleftrightarrow{AB}`],
       [1, String.raw`Q;\ Q \in \overleftrightarrow{XM} \cap BV`],
       [1, String.raw`MQ`, 'strana řezu'],
-      [2, String.raw`q;\ Q \in q,\ q \parallel BC`],
-      [2, String.raw`R;\ R \in q \cap CV`],
-      [2, String.raw`QR`, 'strana řezu'],
+      [2, String.raw`Y;\ Y \in p \cap \overleftrightarrow{BD}`],
+      [2, String.raw`T;\ T \in \overleftrightarrow{YQ} \cap DV`, 'rovina BDV'],
+      [2, String.raw`TM`, 'strana řezu'],
       [3, String.raw`Z;\ Z \in p \cap \overleftrightarrow{CD}`],
-      [3, String.raw`T;\ T \in \overleftrightarrow{ZR} \cap DV`],
+      [3, String.raw`R;\ R \in \overleftrightarrow{ZT} \cap CV`],
       [3, String.raw`RT`, 'strana řezu'],
-      [4, String.raw`TM`, 'strana řezu'],
+      [4, String.raw`QR`, 'strana řezu'],
       [5, String.raw`\text{čtyřúhelník } MQRT`, 'řez']
     ];
     TASKS.push(t);

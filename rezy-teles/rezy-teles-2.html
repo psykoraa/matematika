@@ -310,37 +310,39 @@
     t.pt('K', t.at('D','V',2/3)); t.pt('L', t.at('C','V',1/3)); t.pt('M', t.at('B','C',2/3));
     t.pt('Z', t.x('L','K','C','D'));
     t.pt('P', t.x('Z','M','A','B'));
-    t.pt('R', t.px('P','M','L','A','V'));
+    t.pt('W', t.x('Z','M','A','D'));
+    t.pt('R', t.x('W','K','A','V'));
     t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
     t.side(1,'M','L');
     t.line(2,'K','Z',-0.08,1.12); t.line(2,'C','Z',0,1.3); t.side(2,'L','K'); t.point(2,'Z','aux');
-    t.line(3,'Z','P',-0.06,1.12); t.side(3,'M','P'); t.point(3,'P','sec');
-    t.line(4,'P','R',-0.15,1.2); t.side(4,'P','R'); t.point(4,'R','sec');
-    t.side(5,'R','K');
+    t.line(3,'Z','W',-0.06,1.1); t.side(3,'M','P'); t.point(3,'P','sec');
+    t.line(4,'D','W',0,1.15); t.point(4,'W','aux');
+    t.line(4,'W','K',-0.06,1.06); t.side(4,'K','R'); t.point(4,'R','sec');
+    t.side(5,'R','P');
     t.fill(6,['P','M','L','K','R']);
     t.check = {plane:['K','L','M'], on:{P:'AB', M:'BC', L:'CV', K:'DV', R:'AV'}, poly:['P','M','L','K','R']};
     t.steps = [
       {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na hraně \(DV\) (třetinu od \(V\)), \(L\) na hraně \(CV\) (třetinu od \(C\)), \(M\) na hraně \(BC\) (třetinu od \(C\)).</p>`},
-      {title:'Stěna BCV', html:String.raw`<p>Body \(M\) a \(L\) leží ve stěně \(BCV\), úsečka \(ML\) je strana řezu.</p><p>Všimněte si: \(|CM| : |CB| = |CL| : |CV| = 1 : 3\), trojúhelníky \(CML\) a \(CBV\) jsou proto podobné (věta sus) a platí</p><div class="formula">\(ML \parallel BV\)</div>`},
-      {title:'Stěna CDV', html:String.raw`<p>Body \(L\) a \(K\) leží ve stěně \(CDV\), úsečka \(LK\) je strana řezu (čárkovaně). Přímku \(LK\) protneme s prodlouženou hranou \(CD\):</p><div class="formula">\(Z \in \overleftrightarrow{LK} \cap \overleftrightarrow{CD}\)</div>`},
-      {title:'Podstava ABCD', html:String.raw`<div class="formula">\(Z, M \in ABC \;\Rightarrow\; P \in ZM \cap AB\)</div><p>Úsečka \(MP\) je strana řezu (čárkovaně).</p>`},
-      {title:'Stěna ABV', html:String.raw`<p>Rovina řezu obsahuje přímku \(ML \parallel BV\), je tedy s přímkou \(BV\) rovnoběžná. Stěnu \(ABV\) proto protíná v přímce rovnoběžné s \(BV\):</p><div class="formula">\(P \in q,\ q \parallel ML \;\Rightarrow\; R \in q \cap AV\)</div><p>Úsečka \(PR\) je strana řezu.</p>`},
-      {title:'Stěna DAV', html:String.raw`<p>Spojíme \(R\) a \(K\) (čárkovaně).</p>`},
-      {title:'Řez jehlanu', html:String.raw`<p>Řezem je pětiúhelník \(PMLKR\).</p><div class="result-box"><p>\(|AP| : |PB| = 1 : 2\), \(\;|AR| : |RV| = 1 : 2\).</p></div><p class="note-small">Ověření: v rovině \(CDV\) je \(|CZ| = \tfrac13 a\) (Menelaova věta: \(\tfrac{|DZ|}{|ZC|}\cdot\tfrac{|CL|}{|LV|}\cdot\tfrac{|VK|}{|KD|} = 4 \cdot \tfrac12 \cdot \tfrac12 = 1\)). V podstavě (\(A = [0; 0]\), \(B = [1; 0]\), \(C = [1; 1]\)) je \(Z = [\tfrac43; 1]\), \(M = [1; \tfrac23]\), přímka \(ZM\): \(y = x - \tfrac13\), tedy \(P = [\tfrac13; 0]\).</p>`}
+      {title:'Stěna BCV', html:String.raw`<p>Body \(M\) a \(L\) leží ve stěně \(BCV\), úsečka \(ML\) je strana řezu.</p>`},
+      {title:'Stěna CDV', html:String.raw`<p>Body \(L\) a \(K\) leží ve stěně \(CDV\), úsečka \(LK\) je strana řezu (čárkovaně). Přímku \(LK\) protneme s prodlouženou hranou \(CD\):</p><div class="formula">\(Z \in \overleftrightarrow{LK} \cap \overleftrightarrow{CD}\)</div><p>Bod \(Z\) leží v rovině řezu i v rovině podstavy.</p>`},
+      {title:'Podstava ABCD', html:String.raw`<div class="formula">\(Z, M \in ABC \;\Rightarrow\; P \in ZM \cap AB\)</div><p>Úsečka \(MP\) je strana řezu (čárkovaně). Přímku \(ZM\) dále prodloužíme až k prodloužené hraně \(DA\):</p><div class="formula">\(W \in \overleftrightarrow{ZM} \cap \overleftrightarrow{AD}\)</div>`},
+      {title:'Stěna DAV', html:String.raw`<p>Bod \(W\) leží na přímce \(AD\), a tedy v rovině stěny \(DAV\); leží v ní i bod \(K\).</p><div class="formula">\(W, K \in DAV \;\Rightarrow\; R \in WK \cap AV\)</div><p>Úsečka \(KR\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna ABV', html:String.raw`<p>Body \(R\) a \(P\) leží v přední stěně \(ABV\), spojíme je.</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je pětiúhelník \(PMLKR\).</p><div class="result-box"><p>\(|AP| : |PB| = 1 : 2\), \(\;|AR| : |RV| = 1 : 2\).</p></div><p class="note-small">Ověření: v \(\triangle CDV\) je \(\tfrac{|DZ|}{|ZC|}\cdot\tfrac{|CL|}{|LV|}\cdot\tfrac{|VK|}{|KD|} = 4 \cdot \tfrac12 \cdot \tfrac12 = 1\), tedy \(|CZ| = \tfrac13 a\). V podstavě (\(A = [0; 0]\), \(B = [1; 0]\), \(C = [1; 1]\)) je \(Z = [\tfrac43; 1]\), \(M = [1; \tfrac23]\), přímka \(ZM\): \(y = x - \tfrac13\), tedy \(P = [\tfrac13; 0]\) a \(W = [0; -\tfrac13]\). V \(\triangle DAV\): \(\tfrac{|DW|}{|WA|}\cdot\tfrac{|AR|}{|RV|}\cdot\tfrac{|VK|}{|KD|} = 4 \cdot \tfrac12 \cdot \tfrac12 = 1\).</p>`}
     ];
     t.zapis = [
       [0, String.raw`K;\ K \in DV,\ |DK| : |KV| = 2 : 1`],
       [0, String.raw`L;\ L \in CV,\ |CL| : |LV| = 1 : 2`],
       [0, String.raw`M;\ M \in BC,\ |BM| : |MC| = 2 : 1`],
-      [1, String.raw`ML,\ ML \parallel BV`, 'strana řezu'],
+      [1, String.raw`ML`, 'strana řezu'],
       [2, String.raw`LK`, 'strana řezu'],
       [2, String.raw`Z;\ Z \in \overleftrightarrow{LK} \cap \overleftrightarrow{CD}`],
       [3, String.raw`P;\ P \in \overleftrightarrow{ZM} \cap AB`],
       [3, String.raw`MP`, 'strana řezu'],
-      [4, String.raw`q;\ P \in q,\ q \parallel ML`],
-      [4, String.raw`R;\ R \in q \cap AV`],
-      [4, String.raw`PR`, 'strana řezu'],
-      [5, String.raw`RK`, 'strana řezu'],
+      [3, String.raw`W;\ W \in \overleftrightarrow{ZM} \cap \overleftrightarrow{AD}`],
+      [4, String.raw`R;\ R \in \overleftrightarrow{WK} \cap AV`],
+      [4, String.raw`KR`, 'strana řezu'],
+      [5, String.raw`RP`, 'strana řezu'],
       [6, String.raw`\text{pětiúhelník } PMLKR`, 'řez']
     ];
     TASKS.push(t);
