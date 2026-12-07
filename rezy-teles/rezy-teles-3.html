@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Řezy těles III</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&family=STIX+Two+Text:ital,wght@0,400;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../spolecne/styl.css">
+<link rel="stylesheet" href="rezy.css">
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="brand">
+    <div class="brand-lockup">
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M6 14 L28 14 L28 36 L6 36 Z" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M6 14 L16 5 L38 5 L28 14 M38 5 L38 27 L28 36" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M17 14 L38 13 L38 22 L28 30 L6 25 Z" fill="var(--accent)" fill-opacity="0.25" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Řezy těles III</h1>
+        <p>Konstrukce řezu krok za krokem — na papíře i v prostoru</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Úloha</div>
+    <div class="set-row" role="navigation" aria-label="Sady úloh"><span class="set-label">Sada úloh</span><a class="chip" href="rezy-teles.html">I</a><a class="chip" href="rezy-teles-2.html">II</a><a class="chip on" href="rezy-teles-3.html" aria-current="page">III</a></div>
+    <div class="task-row" id="task-row" role="group" aria-label="Výběr úlohy"></div>
+    <p class="zadani" id="zadani"></p>
+    <p class="zadani-note" id="zadani-note" hidden></p>
+  </div>
+
+  <div class="layout">
+
+    <div class="panel stage">
+      <div class="top-tabs" role="tablist" aria-label="Zobrazení">
+        <button class="toptab on" id="tab-paper" role="tab" aria-selected="true" type="button">Na papíře</button>
+        <button class="toptab" id="tab-space" role="tab" aria-selected="false" type="button">3D model</button>
+      </div>
+
+      <div class="figure paper" id="figure">
+        <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Obrázek tělesa s konstrukcí řezu"></svg>
+        <button class="btn reset" id="btn-reset" type="button" hidden>Výchozí pohled</button>
+        <div class="hint-overlay" id="drag-hint" hidden>Táhnutím myší (prstem) těleso otočíte</div>
+      </div>
+
+      <div class="controls">
+        <div class="group">
+          <button class="btn" id="btn-prev" type="button">← Předchozí</button>
+          <button class="btn primary" id="btn-next" type="button">Další krok →</button>
+        </div>
+        <span class="step-counter" id="counter">krok 1 / 6</span>
+        <div class="group">
+          <button class="btn ghost" id="btn-all" type="button">Celé řešení</button>
+          <button class="btn ghost" id="btn-restart" type="button">Od začátku</button>
+        </div>
+      </div>
+
+      <div class="legend" aria-hidden="true">
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#2c3136" stroke-width="1.6"/></svg>viditelná hrana</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#2c3136" stroke-width="1.4" stroke-dasharray="5 4"/></svg>neviditelná hrana</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#5d6b76" stroke-width="1"/></svg>pomocná přímka</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#c9581f" stroke-width="3"/></svg>strana řezu</span>
+        <span><svg width="30" height="8"><line x1="1" y1="4" x2="29" y2="4" stroke="#1e6f66" stroke-width="2"/></svg>právě přidáno</span>
+      </div>
+    </div>
+
+    <div class="side-col">
+    <div class="panel">
+      <div class="panel-title">Postup konstrukce</div>
+      <ol class="stepper" id="steps"></ol>
+      <p class="note-small">Klávesy ← a → přepínají kroky. Na papíře je těleso ve volném rovnoběžném promítání (ubíhající hrany pod úhlem 45° a zkrácené na polovinu).</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Zápis konstrukce</div>
+      <ol class="zapis" id="zapis"></ol>
+      <p class="zapis-empty" id="zapis-empty">Zápis začíná v dalším kroku.</p>
+    </div>
+    </div>
+
+  </div>
+
+  <footer>Matematika — stereometrie: řezy těles, sada III</footer>
+</div>
+
+<script src="rezy.js"></script>
+<script>
+(function(){
+  'use strict';
+  var R = window.Rezy, Task = R.Task, prism = R.prism, cube = R.cube, pyramid = R.pyramid,
+      apexPyramid = R.apexPyramid, add = R.add, sub = R.sub, OBL_K = R.OBL_K;
+  var TASKS = [];
+
+  // tělesa převzatá z obrázků v pracovním listu (4 cm na obrázku = 1 jednotka)
+  // bod obrázku [x; y] v cm ležící v rovině podstavy z = 0
+  var floor = function(x, y){ return [x/4 - y/4, y/4/OBL_K]; };
+  var PRISM_BASE = [floor(0,0), floor(4,0), floor(5,1.7), floor(-1.5,1.2)];
+  var PYR_H = 1.125;   // a = 4 cm, v = 4,5 cm
+
+  /* ---------- 1 ---------- */
+  (function(){
+    var t = new Task(pyramid(PYR_H));
+    t.id = '1';
+    t.solidName = 'jehlan';
+    t.zadani = String.raw`Sestrojte řez pravidelného čtyřbokého jehlanu \(ABCDV\) rovinou \(KLM\), kde bod \(K\) leží na polopřímce \(BA\), \(|BK| = \tfrac{3}{2}|AB|\), bod \(L\) leží na polopřímce \(DA\), \(|DL| = 2|AD|\) a bod \(M\) náleží polopřímce \(VB\), \(|VM| = \tfrac{1}{2}|VB|\).`;
+    t.pt('K', t.at('B','A',1.5)); t.pt('L', t.at('D','A',2)); t.pt('M', t.at('V','B',0.5));
+    t.pt('P', t.x('K','M','A','V'));
+    t.pt('R', t.x('L','P','D','V'));
+    t.pt('Z', t.x('K','L','C','D'));
+    t.pt('Q', t.x('Z','R','C','V'));
+    t.seg(0,'A','K','given'); t.seg(0,'A','L','given');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'K','L',-1.15,1.15);
+    t.line(2,'K','M',-0.06,1.12); t.side(2,'P','M'); t.point(2,'P','sec');
+    t.line(3,'L','R',-0.04,1.1); t.side(3,'P','R'); t.point(3,'R','sec');
+    t.line(4,'D','Z',0,1.15); t.point(4,'Z','aux');
+    t.line(4,'Z','Q',-0.04,1.1); t.side(4,'R','Q'); t.point(4,'Q','sec');
+    t.side(5,'Q','M');
+    t.fill(6,['P','M','Q','R']);
+    t.check = {plane:['K','L','M'], on:{P:'AV', M:'BV', Q:'CV', R:'DV'}, poly:['P','M','Q','R']};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na prodloužení hrany \(BA\) za vrcholem \(A\), \(|AK| = \tfrac12 a\). \(L\) leží na prodloužení hrany \(DA\) za vrcholem \(A\), \(|AL| = a\). \(M\) je střed hrany \(BV\).</p><p>Body \(K\) a \(L\) leží v rovině podstavy, ale mimo podstavu.</p>`},
+      {title:'Průsečnice s rovinou podstavy', html:String.raw`<p>Přímka \(KL\) je průsečnicí roviny řezu s rovinou podstavy. Podstavu neprotíná — podstava proto žádnou stranu řezu neobsahuje.</p><div class="formula">\(\overleftrightarrow{KL} \subset ABC\)</div>`},
+      {title:'Stěna ABV', html:String.raw`<p>Bod \(K\) leží na přímce \(AB\), a tedy v rovině stěny \(ABV\); leží v ní i bod \(M\).</p><div class="formula">\(K, M \in ABV \;\Rightarrow\; P \in KM \cap AV\)</div><p>Úsečka \(PM\) je strana řezu.</p>`},
+      {title:'Stěna DAV', html:String.raw`<p>Bod \(L\) leží na přímce \(AD\), a tedy v rovině stěny \(DAV\).</p><div class="formula">\(L, P \in DAV \;\Rightarrow\; R \in LP \cap DV\)</div><p>Úsečka \(PR\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna CDV', html:String.raw`<p>Průsečnice \(KL\) protne prodlouženou hranu \(CD\) v bodě \(Z\), který leží v rovině stěny \(CDV\).</p><div class="formula">\(Z \in \overleftrightarrow{KL} \cap \overleftrightarrow{CD};\quad Z, R \in CDV \;\Rightarrow\; Q \in ZR \cap CV\)</div><p>Úsečka \(RQ\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna BCV', html:String.raw`<p>Spojíme \(Q\) a \(M\).</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(PMQR\).</p><div class="result-box"><p>\(|AP| : |PV| = 1 : 3\), \(\;|DR| : |RV| = 2 : 3\), \(\;|CQ| : |QV| = 4 : 3\).</p></div><p class="note-small">Ověření Menelaovou větou: v \(\triangle ABV\): \(\tfrac{|AK|}{|KB|}\cdot\tfrac{|BM|}{|MV|}\cdot\tfrac{|VP|}{|PA|} = \tfrac13 \cdot 1 \cdot 3 = 1\); v \(\triangle DAV\): \(\tfrac{|DL|}{|LA|}\cdot\tfrac{|AP|}{|PV|}\cdot\tfrac{|VR|}{|RD|} = 2 \cdot \tfrac13 \cdot \tfrac32 = 1\); v \(\triangle CDV\) (\(|DZ| = a\)): \(\tfrac{|CZ|}{|ZD|}\cdot\tfrac{|DR|}{|RV|}\cdot\tfrac{|VQ|}{|QC|} = 2 \cdot \tfrac23 \cdot \tfrac34 = 1\).</p>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in {\mapsto}\!BA,\ |BK| = \tfrac32 |AB|`],
+      [0, String.raw`L;\ L \in {\mapsto}\!DA,\ |DL| = 2 |AD|`],
+      [0, String.raw`M;\ M \in {\mapsto}\!VB,\ |VM| = \tfrac12 |VB|`],
+      [1, String.raw`\overleftrightarrow{KL}`, 'v rovině ABC'],
+      [2, String.raw`P;\ P \in \overleftrightarrow{KM} \cap AV`],
+      [2, String.raw`PM`, 'strana řezu'],
+      [3, String.raw`R;\ R \in \overleftrightarrow{LP} \cap DV`],
+      [3, String.raw`PR`, 'strana řezu'],
+      [4, String.raw`Z;\ Z \in \overleftrightarrow{KL} \cap \overleftrightarrow{CD}`],
+      [4, String.raw`Q;\ Q \in \overleftrightarrow{ZR} \cap CV`],
+      [4, String.raw`RQ`, 'strana řezu'],
+      [5, String.raw`QM`, 'strana řezu'],
+      [6, String.raw`\text{čtyřúhelník } PMQR`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 2 ---------- */
+  (function(){
+    var t = new Task(pyramid(PYR_H));
+    t.id = '2';
+    t.solidName = 'jehlan';
+    t.zadani = String.raw`Je dán pravidelný čtyřboký jehlan \(ABCDV\). Sestrojte řez rovinou \(BPQ\), kde bod \(P\) je bodem hrany \(AV\), \(|AP| : |PV| = 2 : 1\) a bod \(Q\) náleží hraně \(CV\), \(|VQ| : |QC| = 2 : 1\).`;
+    t.pt('P', t.at('A','V',2/3)); t.pt('Q', t.at('V','C',2/3));
+    t.pt('O', t.mid('A','C'));
+    t.pt('N', t.x('P','Q','V','O'));
+    t.pt('R', t.x('B','N','D','V'));
+    t.point(0,'P','given'); t.point(0,'Q','given');
+    t.side(1,'B','P'); t.side(1,'B','Q');
+    t.line(2,'A','C',0,1); t.line(2,'B','D',0,1); t.seg(2,'V','O','proj'); t.point(2,'O','aux');
+    t.line(2,'P','Q',-0.1,1.1); t.point(2,'N','aux');
+    t.line(3,'B','R',0,1.1); t.point(3,'R','sec');
+    t.side(4,'P','R'); t.side(4,'Q','R');
+    t.fill(5,['B','Q','R','P']);
+    t.check = {plane:['B','P','Q'], on:{P:'AV', Q:'CV', R:'DV'}, poly:['B','Q','R','P']};
+    t.steps = [
+      {title:'Zadané body B, P, Q', html:String.raw`<p>Rovina řezu prochází vrcholem \(B\). Bod \(P\) leží na hraně \(AV\) (třetinu od \(V\)), bod \(Q\) na hraně \(CV\) (třetinu od \(C\)).</p>`},
+      {title:'Stěny ABV a BCV', html:String.raw`<p>\(B, P\) leží ve stěně \(ABV\), \(B, Q\) ve stěně \(BCV\):</p><div class="formula">\(BP,\ BQ\) — strany řezu</div>`},
+      {title:'Pomocná rovina BDV', html:String.raw`<p>Zbývá průsečík s hranou \(DV\). Hrana \(DV\) i bod \(B\) leží v úhlopříčné rovině \(BDV\), která obsahuje výšku \(VO\) (\(O\) je střed podstavy). Výška \(VO\) leží také v rovině \(ACV\), stejně jako úsečka \(PQ\):</p><div class="formula">\(N \in PQ \cap VO\)</div><p>Bod \(N\) leží v rovině řezu i v rovině \(BDV\).</p>`},
+      {title:'Hrana DV', html:String.raw`<div class="formula">\(B, N \in BDV \;\Rightarrow\; R \in \overleftrightarrow{BN} \cap DV\)</div>`},
+      {title:'Stěny DAV a CDV', html:String.raw`<p>Spojíme \(R\) s body \(P\) a \(Q\) (obě strany jsou neviditelné).</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(BQRP\).</p><div class="result-box"><p>\(|ON| : |NV| = 5 : 4\), \(\;|DR| : |RV| = 5 : 2\).</p></div><p class="note-small">Ověření v rovině \(ACV\) (\(A = [0; 0]\), \(C = [2; 0]\), \(V = [1; 1]\)): \(P = [\tfrac23; \tfrac23]\), \(Q = [\tfrac53; \tfrac13]\), přímka \(PQ\) protne \(x = 1\) v \(y = \tfrac59\). V rovině \(BDV\) (\(B = [0; 0]\), \(D = [2; 0]\)): přímka \(y = \tfrac59 x\) protne \(DV\): \(y = 2 - x\) v bodě \([\tfrac97; \tfrac57]\), tedy \(|DR| = \tfrac57|DV|\).</p>`}
+    ];
+    t.zapis = [
+      [0, String.raw`P;\ P \in AV,\ |AP| : |PV| = 2 : 1`],
+      [0, String.raw`Q;\ Q \in CV,\ |VQ| : |QC| = 2 : 1`],
+      [1, String.raw`BP,\ BQ`, 'strany řezu'],
+      [2, String.raw`O;\ O \in AC \cap BD`],
+      [2, String.raw`N;\ N \in PQ \cap VO`],
+      [3, String.raw`R;\ R \in \overleftrightarrow{BN} \cap DV`, 'rovina BDV'],
+      [4, String.raw`PR,\ QR`, 'strany řezu'],
+      [5, String.raw`\text{čtyřúhelník } BQRP`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 3 ---------- */
+  (function(){
+    var t = new Task(prism(PRISM_BASE, 1.25));
+    t.id = '3';
+    t.solidName = 'hranol';
+    t.zadani = String.raw`Je dán hranol \(ABCDEFGH\). Sestrojte řez rovinou \(KLM\).`;
+    t.zadaniNote = String.raw`Hranol a poloha bodů podle obrázku v pracovním listu (kolmý hranol s obecnou podstavou): \(K \in DH\), \(|DK| : |DH| = 0{,}56\); \(L \in AB\), \(|AL| : |AB| = 0{,}75\); \(M \in GH\), \(|HM| : |HG| \doteq 0{,}35\).`;
+    t.pt('K', t.at('D','H',0.56)); t.pt('L', t.at('A','B',0.75)); t.pt('M', t.at('H','G',2.3/6.5));
+    t.pt('X', t.x('K','M','C','D'));
+    t.pt('P', t.x('X','L','A','D'));
+    t.pt('R', t.px('M','X','L','F','G'));
+    t.pt('W', t.x('P','K','A','E'));
+    t.pt('T', t.x('W','L','B','F'));
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'X','M',-0.04,1.04); t.line(1,'C','X',0,1.06); t.side(1,'K','M'); t.point(1,'X','aux');
+    t.line(2,'X','L',-0.04,1.1); t.side(2,'P','L'); t.point(2,'P','sec');
+    t.side(3,'P','K');
+    t.line(4,'M','R',-0.2,1.2); t.side(4,'M','R'); t.point(4,'R','sec');
+    t.line(5,'K','W',-0.04,1.1); t.line(5,'E','W',0,1.08); t.point(5,'W','aux');
+    t.line(5,'W','T',-0.04,1.12); t.side(5,'L','T'); t.point(5,'T','sec');
+    t.side(6,'T','R');
+    t.fill(7,['L','T','R','M','K','P']);
+    t.check = {plane:['K','L','M'], on:{L:'AB', T:'BF', R:'FG', M:'GH', K:'DH', P:'AD'}, poly:['L','T','R','M','K','P']};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na boční hraně \(DH\), \(L\) na hraně dolní podstavy \(AB\), \(M\) na hraně horní podstavy \(GH\). Body \(K\) a \(M\) leží v zadní stěně \(CDHG\).</p>`},
+      {title:'Zadní stěna CDHG', html:String.raw`<p>Úsečka \(KM\) je strana řezu (čárkovaně). Přímku \(KM\) protneme s prodlouženou hranou \(CD\):</p><div class="formula">\(X \in \overleftrightarrow{KM} \cap \overleftrightarrow{CD}\)</div><p>Bod \(X\) leží v rovině řezu i v rovině dolní podstavy.</p>`},
+      {title:'Dolní podstava ABCD', html:String.raw`<div class="formula">\(X, L \in ABC \;\Rightarrow\; P \in XL \cap AD\)</div><p>Úsečka \(PL\) je strana řezu (čárkovaně).</p>`},
+      {title:'Levá boční stěna ADHE', html:String.raw`<p>Spojíme \(P\) a \(K\).</p>`},
+      {title:'Horní podstava EFGH', html:String.raw`<p>Podstavy jsou rovnoběžné, proto i průsečnice roviny řezu s nimi jsou rovnoběžné:</p><div class="formula">\(M \in r,\ r \parallel XL \;\Rightarrow\; R \in r \cap FG\)</div><p>Úsečka \(MR\) je strana řezu.</p>`},
+      {title:'Přední stěna ABFE', html:String.raw`<p>Přímka \(PK\) (levá stěna) protne prodloužení hrany \(EA\) pod vrcholem \(A\) v bodě \(W\), který leží v rovině přední stěny.</p><div class="formula">\(W \in \overleftrightarrow{PK} \cap \overleftrightarrow{AE};\quad W, L \in ABF \;\Rightarrow\; T \in WL \cap BF\)</div><p>Úsečka \(LT\) je strana řezu. Bod \(T\) leží blízko vrcholu \(B\).</p>`},
+      {title:'Pravá boční stěna BCGF', html:String.raw`<p>Spojíme \(T\) a \(R\).</p>`},
+      {title:'Řez hranolu', html:String.raw`<p>Řezem je <b>šestiúhelník</b> \(LTRMKP\) — rovina řezu protíná všech šest stěn hranolu.</p><div class="result-box"><p>Pro kontrolu (podle obrázku, \(|AE| = 5\ \mathrm{cm}\)): \(|BT| \doteq 0{,}60\ \mathrm{cm}\), \(|AP| : |PD| \doteq 0{,}65\), \(|FR| : |RG| \doteq 1{,}09\).</p></div>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K,\ L,\ M`, 'podle obrázku'],
+      [1, String.raw`KM`, 'strana řezu'],
+      [1, String.raw`X;\ X \in \overleftrightarrow{KM} \cap \overleftrightarrow{CD}`],
+      [2, String.raw`P;\ P \in \overleftrightarrow{XL} \cap AD`],
+      [2, String.raw`PL`, 'strana řezu'],
+      [3, String.raw`PK`, 'strana řezu'],
+      [4, String.raw`r;\ M \in r,\ r \parallel XL`],
+      [4, String.raw`R;\ R \in r \cap FG`],
+      [4, String.raw`MR`, 'strana řezu'],
+      [5, String.raw`W;\ W \in \overleftrightarrow{PK} \cap \overleftrightarrow{AE}`],
+      [5, String.raw`T;\ T \in \overleftrightarrow{WL} \cap BF`],
+      [5, String.raw`LT`, 'strana řezu'],
+      [6, String.raw`TR`, 'strana řezu'],
+      [7, String.raw`\text{šestiúhelník } LTRMKP`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 4 ---------- */
+  (function(){
+    var t = new Task(prism([floor(-1,2), floor(3,0), floor(5,2.5)], 1));   // výška 4 cm
+    t.id = '4';
+    t.solidName = 'hranol';
+    t.zadani = String.raw`Je dán hranol \(ABCDEF\). Sestrojte řez rovinou \(KLM\), kde bod \(K\) je bodem hrany \(AB\), \(|AK| : |KB| = 1 : 2\), bod \(L\) je bodem hrany \(FD\), \(|FL| : |LD| = 2 : 1\) a bod \(M\) náleží úsečce \(S_{BC}S_{EF}\), \(|S_{BC}M| : |MS_{EF}| = 2 : 1\).`;
+    t.zadaniNote = String.raw`Kolmý trojboký hranol podle obrázku v pracovním listu.`;
+    t.pt('S_BC', t.mid('B','C')); t.pt('S_EF', t.mid('E','F'));
+    t.pt('K', t.at('A','B',1/3)); t.pt('L', t.at('F','D',2/3)); t.pt('M', t.at('S_BC','S_EF',2/3));
+    t.pt("K'", t.at('D','E',1/3));
+    t.pt('Y', t.x('K','M',"K'",'S_EF'));
+    t.pt('R', t.x('Y','L','E','F'));
+    t.pt('Q', t.x('R','M','B','C'));
+    t.pt('W', t.x('R','L','D','E'));
+    t.pt('P', t.x('W','K','A','D'));
+    t.seg(0,'S_BC','S_EF','given'); t.point(0,'S_BC','aux'); t.point(0,'S_EF','aux');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.seg(1,'K',"K'",'proj'); t.point(1,"K'",'aux');
+    t.line(1,'K','Y',-0.04,1.06); t.line(1,"K'",'Y',-0.04,1.06); t.point(1,'Y','aux');
+    t.line(2,'Y','L',-0.04,1.06); t.side(2,'R','L'); t.point(2,'R','sec');
+    t.line(3,'R','Q',-0.1,1.12); t.side(3,'R','Q'); t.point(3,'Q','sec');
+    t.side(4,'Q','K');
+    t.line(5,'L','W',0,1.1); t.line(5,'E','W',0,1.1); t.point(5,'W','aux');
+    t.line(5,'W','K',-0.04,1.1); t.side(5,'K','P'); t.point(5,'P','sec');
+    t.side(6,'P','L');
+    t.fill(7,['K','Q','R','L','P']);
+    t.check = {plane:['K','L','M'], on:{K:'AB', Q:'BC', R:'EF', L:'DF', P:'AD'}, poly:['K','Q','R','L','P']};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) leží na hraně dolní podstavy \(AB\), \(L\) na hraně horní podstavy \(FD\), \(M\) leží v boční stěně \(BCFE\) na spojnici středů \(S_{BC}S_{EF}\), ve dvou třetinách výšky. Žádné dva body neleží v téže stěně.</p>`},
+      {title:'Pomocná rovina přes K a M', html:String.raw`<p>Hranol je kolmý. Bod \(K'\in DE\) leží přímo nad bodem \(K\), bod \(S_{EF}\) přímo nad bodem \(M\). Body \(K, M, K', S_{EF}\) leží ve svislé rovině, která protíná horní podstavu v přímce \(K'S_{EF}\).</p><div class="formula">\(Y \in \overleftrightarrow{KM} \cap \overleftrightarrow{K'S_{EF}}\)</div><p>Bod \(Y\) leží v rovině řezu i v rovině horní podstavy.</p>`},
+      {title:'Horní podstava DEF', html:String.raw`<div class="formula">\(Y, L \in DEF \;\Rightarrow\; R \in YL \cap EF\)</div><p>Úsečka \(RL\) je strana řezu.</p>`},
+      {title:'Boční stěna BCFE', html:String.raw`<div class="formula">\(R, M \in BCF \;\Rightarrow\; Q \in RM \cap BC\)</div><p>Úsečka \(RQ\) je strana řezu.</p>`},
+      {title:'Dolní podstava ABC', html:String.raw`<p>Spojíme \(Q\) a \(K\) (čárkovaně).</p><p><b>Kontrola:</b> podstavy jsou rovnoběžné, proto \(QK \parallel RL\).</p>`},
+      {title:'Boční stěna ABED', html:String.raw`<p>Přímka \(RL\) protne prodlouženou hranu \(ED\) v bodě \(W\), který leží v rovině přední stěny \(ABED\).</p><div class="formula">\(W \in \overleftrightarrow{RL} \cap \overleftrightarrow{DE};\quad W, K \in ABE \;\Rightarrow\; P \in WK \cap AD\)</div><p>Úsečka \(KP\) je strana řezu.</p>`},
+      {title:'Boční stěna CADF', html:String.raw`<p>Spojíme \(P\) a \(L\) (zadní stěna, čárkovaně).</p>`},
+      {title:'Řez hranolu', html:String.raw`<p>Řezem je pětiúhelník \(KQRLP\).</p><div class="result-box"><p>\(|BQ| : |QC| = 5 : 13\), \(\;|ER| : |RF| = 11 : 7\), \(\;|AP| : |PD| = 5 : 7\).</p></div><p class="note-small">Ověření ve stěně \(BCFE\) (vodorovně podíl hrany \(w\) od \(B\), svisle výška \(z\)): \(M = [\tfrac12; \tfrac23]\), \(R = [\tfrac{11}{18}; 1]\), přímka \(RM\) má sklon \(3\), proto protne \(BC\) v \(w = \tfrac12 - \tfrac29 = \tfrac{5}{18}\).</p>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K;\ K \in AB,\ |AK| : |KB| = 1 : 2`],
+      [0, String.raw`L;\ L \in FD,\ |FL| : |LD| = 2 : 1`],
+      [0, String.raw`M;\ M \in S_{BC}S_{EF},\ |S_{BC}M| : |MS_{EF}| = 2 : 1`],
+      [1, String.raw`K';\ K' \in DE,\ KK' \perp ABC`],
+      [1, String.raw`Y;\ Y \in \overleftrightarrow{KM} \cap \overleftrightarrow{K'S_{EF}}`],
+      [2, String.raw`R;\ R \in \overleftrightarrow{YL} \cap EF`],
+      [2, String.raw`RL`, 'strana řezu'],
+      [3, String.raw`Q;\ Q \in \overleftrightarrow{RM} \cap BC`],
+      [3, String.raw`RQ`, 'strana řezu'],
+      [4, String.raw`QK,\ QK \parallel RL`, 'strana řezu'],
+      [5, String.raw`W;\ W \in \overleftrightarrow{RL} \cap \overleftrightarrow{DE}`],
+      [5, String.raw`P;\ P \in \overleftrightarrow{WK} \cap AD`],
+      [5, String.raw`KP`, 'strana řezu'],
+      [6, String.raw`PL`, 'strana řezu'],
+      [7, String.raw`\text{pětiúhelník } KQRLP`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 5 ---------- */
+  (function(){
+    // vrchol V na obrázku [1,5; 5,5]: zvolená pata výšky [0; 1,06] v podstavě, výška 4 cm
+    var t = new Task(apexPyramid([floor(-1,2), floor(1,0), floor(5,2.5)], [0, 0.375/OBL_K, 1]));
+    t.id = '5';
+    t.solidName = 'jehlan';
+    t.zadani = String.raw`Je dán trojboký jehlan \(ABCV\). Sestrojte řez rovinou \(KLM\).`;
+    t.zadaniNote = String.raw`Poloha bodů podle obrázku v pracovním listu: \(K\) je střed hrany \(AB\); \(L \in AV\), \(|AL| : |AV| = 0{,}28\); bod \(M\) leží <b>uvnitř</b> jehlanu na úsečce \(VN\), \(|VM| : |VN| = 1 : 3\), kde \(N\) leží na těžnici \(KC\) podstavy, \(|KN| : |KC| = 0{,}6\).`;
+    t.pt('K', t.mid('A','B')); t.pt('L', t.at('A','V',0.28));
+    t.pt('N', t.at('K','C',0.6)); t.pt('M', t.at('V','N',1/3));
+    t.pt('R', t.x('K','M','C','V'));
+    t.pt('X', t.x('L','R','A','C'));
+    t.pt('Q', t.x('X','K','B','C'));
+    t.seg(0,'K','C','given'); t.seg(0,'V','N','given'); t.point(0,'N','aux');
+    t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
+    t.line(1,'K','R',-0.06,1.0); t.point(1,'R','sec');
+    t.side(2,'K','L');
+    t.line(3,'R','X',-0.06,1.1); t.line(3,'C','X',0,1.1); t.side(3,'L','R'); t.point(3,'X','aux');
+    t.line(4,'X','Q',-0.04,1.12); t.side(4,'K','Q'); t.point(4,'Q','sec');
+    t.side(5,'Q','R');
+    t.fill(6,['K','Q','R','L']);
+    t.check = {plane:['K','L','M'], on:{K:'AB', Q:'BC', R:'CV', L:'AV'}, poly:['K','Q','R','L']};
+    t.nudge = {R:[16,-8], M:[-17,-4], K:[-15,10]};
+    t.steps = [
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) je střed hrany \(AB\), \(L\) leží na hraně \(AV\). Bod \(M\) leží uvnitř jehlanu: na obrázku je určen pomocí roviny \(KCV\) — leží na úsečce \(VN\), kde \(N\) je bod těžnice \(KC\) podstavy.</p>`},
+      {title:'Pomocná rovina KCV', html:String.raw`<p>Body \(K\) a \(M\) leží v rovině \(KCV\) (obsahuje těžnici \(KC\) a vrchol \(V\)). Hranu \(CV\) proto přímka \(KM\) protne přímo:</p><div class="formula">\(K, M \in KCV \;\Rightarrow\; R \in \overleftrightarrow{KM} \cap CV\)</div>`},
+      {title:'Stěna ABV', html:String.raw`<p>Body \(K\) a \(L\) leží ve stěně \(ABV\), spojíme je.</p>`},
+      {title:'Stěna ACV', html:String.raw`<p>Body \(L\) a \(R\) leží ve stěně \(ACV\), úsečka \(LR\) je strana řezu (čárkovaně). Přímku \(LR\) protneme s prodlouženou hranou \(CA\):</p><div class="formula">\(X \in \overleftrightarrow{LR} \cap \overleftrightarrow{AC}\)</div>`},
+      {title:'Podstava ABC', html:String.raw`<div class="formula">\(X, K \in ABC \;\Rightarrow\; Q \in XK \cap BC\)</div><p>Úsečka \(KQ\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna BCV', html:String.raw`<p>Spojíme \(Q\) a \(R\).</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(KQRL\).</p><div class="result-box"><p>\(|CR| : |RV| = 10 : 3\), \(\;|BQ| : |QC| = 7 : 60\) (bod \(Q\) je blízko vrcholu \(B\)).</p></div><p class="note-small">Ověření v rovině \(KCV\) (\(K = [0; 0]\), \(C = [1; 0]\), \(V = [0; 1]\)): \(N = [0{,}6; 0]\), \(M = [0{,}2; \tfrac23]\), přímka \(KM\) protne \(CV\): \(x + y = 1\) v bodě \([\tfrac{3}{13}; \tfrac{10}{13}]\), tedy \(|CR| = \tfrac{10}{13}|CV|\).</p>`}
+    ];
+    t.zapis = [
+      [0, String.raw`K,\ L,\ M`, 'podle obrázku'],
+      [1, String.raw`R;\ R \in \overleftrightarrow{KM} \cap CV`, 'rovina KCV'],
+      [2, String.raw`KL`, 'strana řezu'],
+      [3, String.raw`LR`, 'strana řezu'],
+      [3, String.raw`X;\ X \in \overleftrightarrow{LR} \cap \overleftrightarrow{AC}`],
+      [4, String.raw`Q;\ Q \in \overleftrightarrow{XK} \cap BC`],
+      [4, String.raw`KQ`, 'strana řezu'],
+      [5, String.raw`QR`, 'strana řezu'],
+      [6, String.raw`\text{čtyřúhelník } KQRL`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  /* ---------- 6 ---------- */
+  (function(){
+    var base = [floor(-1,2), floor(1,0), floor(5,1.5), floor(6,4)];
+    var cy = (base[0][1] + base[1][1] + base[2][1] + base[3][1]) / 4;   // pata výšky nad těžištěm vrcholů
+    var t = new Task(apexPyramid(base, [0.5 - OBL_K*cy, cy, 1.5 - OBL_K*cy]));   // V na obrázku [2; 6]
+    t.id = '6';
+    t.solidName = 'jehlan';
+    t.zadani = String.raw`Je dán čtyřboký jehlan \(ABCDV\). Sestrojte řez rovinou určenou bodem \(M\) a přímkou \(p\), která leží v rovině podstavy.`;
+    t.zadaniNote = String.raw`Podle obrázku v pracovním listu: \(M \in AV\), \(|AM| : |MV| = 3 : 2\); přímka \(p\) leží v rovině podstavy, je rovnoběžná s \(BC\) a podstavu neprotíná.`;
+    var p0 = floor(1,-1).concat([0]);
+    t.pt('p1', p0); t.pt('p2', add(p0, sub(t.P.C, t.P.B)));
+    t.pt('p', t.at('p1','p2',1.3));
+    t.pt('M', t.at('A','V',0.6));
+    t.pt('X', t.x('p1','p2','A','B'));
+    t.pt('Q', t.x('X','M','B','V'));
+    t.pt('R', t.px('Q','B','C','C','V'));
+    t.pt('Z', t.x('p1','p2','C','D'));
+    t.pt('T', t.x('Z','R','D','V'));
+    t.line(0,'p1','p2',-0.5,1.5); t.tag(0,'p');
+    t.point(0,'M','given');
+    t.line(1,'A','X',0,1.12); t.point(1,'X','aux');
+    t.line(1,'X','M',-0.04,1.1); t.side(1,'M','Q'); t.point(1,'Q','sec');
+    t.line(2,'Q','R',-0.25,1.25); t.side(2,'Q','R'); t.point(2,'R','sec');
+    t.line(3,'D','Z',0,1.1); t.point(3,'Z','aux');
+    t.line(3,'Z','T',-0.04,1.08); t.side(3,'R','T'); t.point(3,'T','sec');
+    t.side(4,'T','M');
+    t.fill(5,['M','Q','R','T']);
+    t.check = {plane:['M','p1','p2'], on:{M:'AV', Q:'BV', R:'CV', T:'DV'}, poly:['M','Q','R','T']};
+    t.steps = [
+      {title:'Zadaný bod M a přímka p', html:String.raw`<p>Rovina řezu je určena bodem \(M\) na hraně \(AV\) a přímkou \(p\) v rovině podstavy. Přímka \(p\) je tedy přímo <b>průsečnicí roviny řezu s rovinou podstavy</b>; podstavu neprotíná, proto podstava žádnou stranu řezu neobsahuje.</p>`},
+      {title:'Stěna ABV', html:String.raw`<p>Přímka \(p\) protne prodlouženou hranu \(AB\) v bodě \(X\), který leží v rovině řezu i v rovině stěny \(ABV\).</p><div class="formula">\(X \in p \cap \overleftrightarrow{AB};\quad X, M \in ABV \;\Rightarrow\; Q \in XM \cap BV\)</div><p>Úsečka \(MQ\) je strana řezu.</p>`},
+      {title:'Stěna BCV', html:String.raw`<p>Přímka \(p\) je rovnoběžná s \(BC\), rovina řezu je proto rovnoběžná s přímkou \(BC\) a stěnu \(BCV\) protíná v rovnoběžce s \(BC\):</p><div class="formula">\(Q \in q,\ q \parallel BC \;\Rightarrow\; R \in q \cap CV\)</div><p>Úsečka \(QR\) je strana řezu.</p>`},
+      {title:'Stěna CDV', html:String.raw`<p>Přímka \(p\) protne prodlouženou hranu \(DC\) v bodě \(Z\).</p><div class="formula">\(Z \in p \cap \overleftrightarrow{CD};\quad Z, R \in CDV \;\Rightarrow\; T \in ZR \cap DV\)</div><p>Úsečka \(RT\) je strana řezu.</p>`},
+      {title:'Stěna DAV', html:String.raw`<p>Spojíme \(T\) a \(M\).</p><p class="note-small">Přímka \(p\) protíná přímku \(AD\) příliš daleko, proto jsme bod \(T\) hledali přes stěnu \(CDV\).</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(MQRT\).</p><div class="result-box"><p>\(|BQ| : |QV| = |CR| : |RV| = 2 : 5\), \(\;|DT| : |TV| = 5 : 4\).</p></div><p class="note-small">Ověření Menelaovou větou: v \(\triangle ABV\) je podle obrázku \(|AX| : |XB| = 15 : 4\), takže \(\tfrac{|AX|}{|XB|}\cdot\tfrac{|BQ|}{|QV|}\cdot\tfrac{|VM|}{|MA|} = \tfrac{15}{4}\cdot\tfrac25\cdot\tfrac23 = 1\); v \(\triangle CDV\) je \(|DZ| : |ZC| = 25 : 8\), takže \(\tfrac{25}{8}\cdot\tfrac25\cdot\tfrac{|VT|}{|TD|} = 1\) a \(|VT| : |TD| = 4 : 5\).</p>`}
+    ];
+    t.zapis = [
+      [0, String.raw`M;\ M \in AV`],
+      [0, String.raw`p;\ p \subset ABC,\ p \parallel BC`],
+      [1, String.raw`X;\ X \in p \cap \overleftrightarrow{AB}`],
+      [1, String.raw`Q;\ Q \in \overleftrightarrow{XM} \cap BV`],
+      [1, String.raw`MQ`, 'strana řezu'],
+      [2, String.raw`q;\ Q \in q,\ q \parallel BC`],
+      [2, String.raw`R;\ R \in q \cap CV`],
+      [2, String.raw`QR`, 'strana řezu'],
+      [3, String.raw`Z;\ Z \in p \cap \overleftrightarrow{CD}`],
+      [3, String.raw`T;\ T \in \overleftrightarrow{ZR} \cap DV`],
+      [3, String.raw`RT`, 'strana řezu'],
+      [4, String.raw`TM`, 'strana řezu'],
+      [5, String.raw`\text{čtyřúhelník } MQRT`, 'řez']
+    ];
+    TASKS.push(t);
+  })();
+
+  R.start(TASKS);
+})();
+</script>
+</body>
+</html>

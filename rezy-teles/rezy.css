@@ -1,0 +1,162 @@
+:root{
+  --paper:#f5f0e3;
+  --surface:#fffcf5;
+  --surface-2:#ece4d1;
+  --ink:#212b34;
+  --ink-soft:#5d6b76;
+  --line:rgba(33,43,52,0.12);
+  --accent:#c9581f;
+  --accent-ink:#fff8f0;
+  --success:#28794f;
+  --success-bg:#e3efe0;
+  --danger:#b3392b;
+  --danger-bg:#f5e4de;
+  --focus:#1e6f66;
+  --pencil:#2c3136;
+  --sheet:#ffffff;
+  --sheet-grid:rgba(70,120,170,0.13);
+}
+
+.wrap{ max-width:1180px; }
+
+.panel p{ margin:0 0 8px; font-size:0.9rem; line-height:1.55; }
+.panel p:last-child{ margin-bottom:0; }
+.katex{ font-size:1.04em; }
+
+/* ---------- výběr úlohy ---------- */
+.task-row{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.task-row .chip{ min-height:38px; min-width:44px; padding:5px 12px; font-family:'IBM Plex Mono', monospace; font-weight:600; }
+.task-row .chip[disabled]{ opacity:0.45; cursor:not-allowed; }
+.task-row .chip[disabled]:hover{ border-color:var(--line); }
+.zadani{ font-size:0.98rem !important; }
+.zadani-note{ font-size:0.84rem !important; color:var(--ink-soft); border-left:3px solid var(--focus); padding-left:10px; }
+.lbl.aux{ fill:var(--ink-soft) !important; }
+
+/* ---------- rozvržení ---------- */
+.layout{
+  display:grid;
+  grid-template-columns:minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap:18px;
+  align-items:start;
+}
+@media (max-width: 860px){
+  .layout{ grid-template-columns:1fr; }
+}
+
+.stage{ padding:12px; }
+.top-tabs{ margin-bottom:12px; }
+.toptab{ padding:10px 14px; }
+
+.figure{
+  position:relative;
+  border-radius:8px;
+  overflow:hidden;
+  border:1px solid var(--line);
+  aspect-ratio: 1 / 1;
+  max-height:72vh;
+  margin:0 auto;
+}
+.figure svg{ display:block; width:100%; height:100%; }
+.figure, .figure svg, .figure text{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
+/* ---------- zápis konstrukce ---------- */
+.zapis{
+  list-style:none; margin:0; padding:0; counter-reset:zapis;
+  font-size:0.95rem;
+}
+.zapis li{
+  counter-increment:zapis;
+  display:flex; gap:10px; align-items:baseline;
+  padding:4px 8px; border-radius:6px;
+}
+.zapis li::before{
+  content:counter(zapis) ".";
+  flex:none; min-width:1.8em; text-align:right;
+  font-family:'IBM Plex Mono', monospace; font-size:0.82rem; font-weight:600;
+  color:var(--ink-soft);
+}
+.zapis li[hidden]{ display:none; }
+.zapis li.now{ background:rgba(30,111,102,0.10); }
+.zapis li.now::before{ color:var(--focus); }
+.zapis .zapis-note{ font-size:0.8rem; color:var(--ink-soft); margin-left:auto; padding-left:8px; white-space:nowrap; }
+.zapis-empty{ font-size:0.85rem; color:var(--ink-soft); margin:0; }
+.side-col{ display:flex; flex-direction:column; }
+
+/* papír: bílý list se čtverečkováním */
+.figure.paper{
+  background:
+    linear-gradient(var(--sheet-grid) 1px, transparent 1px) 0 0/22px 22px,
+    linear-gradient(90deg, var(--sheet-grid) 1px, transparent 1px) 0 0/22px 22px,
+    var(--sheet);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), 0 2px 6px rgba(33,43,52,0.08);
+}
+/* 3D: neutrální plocha, uchopitelná myší */
+.figure.space{
+  background: radial-gradient(circle at 50% 40%, #fffdf8 0%, #f1ead9 100%);
+  cursor:grab;
+  touch-action:none;
+}
+.figure.space.dragging{ cursor:grabbing; }
+.figure .hint-overlay{
+  position:absolute; left:10px; bottom:8px;
+  font-size:0.74rem; color:var(--ink-soft);
+  background:rgba(255,252,245,0.85); border-radius:6px; padding:3px 8px;
+  pointer-events:none;
+}
+.figure .reset{
+  position:absolute; right:8px; top:8px;
+  font-size:0.78rem; padding:6px 10px; border-radius:6px;
+}
+
+.controls{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; flex-wrap:wrap; margin-top:12px;
+}
+.controls .group{ display:flex; gap:8px; flex-wrap:wrap; }
+.controls button.btn{ padding:9px 16px; }
+.controls button.btn[disabled]{ opacity:0.4; cursor:not-allowed; }
+.step-counter{
+  font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:0.95rem;
+  color:var(--ink-soft); font-variant-numeric:tabular-nums;
+}
+
+.legend{
+  display:flex; flex-wrap:wrap; gap:6px 16px;
+  margin-top:10px; font-size:0.78rem; color:var(--ink-soft);
+}
+.legend span{ display:inline-flex; align-items:center; gap:6px; }
+.legend svg{ flex:none; }
+
+/* ---------- kroky (sdílený .stepper ze styl.css) ---------- */
+.stepper{ list-style:none; margin:4px 0 0; padding:0; }
+.step:last-child .step-connector{ display:none; }
+.step.open .step-num{ background:var(--focus); border-color:var(--focus); color:#fff; }
+.step.done .step-head:hover .step-title,
+.step.locked .step-head:hover .step-title{ color:var(--accent); }
+.step.locked .step-head{ cursor:pointer; }
+.step-body .formula{
+  background:var(--surface-2); border-radius:8px;
+  padding:8px 12px; margin:8px 0; overflow-x:auto; text-align:center;
+}
+.step-body .result-box{ font-size:0.92rem; text-align:left; margin:8px 0; }
+.step-body .result-box p{ margin:0; }
+
+.note-small{ font-size:0.78rem; color:var(--ink-soft); line-height:1.5; margin-top:12px !important; }
+
+/* popisky bodů v SVG */
+.lbl{
+  font-family:'STIX Two Text', Georgia, 'Times New Roman', serif;
+  font-style:italic;
+  paint-order:stroke; stroke-linejoin:round;
+}
+.paper .lbl{ stroke:#fff; stroke-width:4px; fill:var(--pencil); }
+.space .lbl{ stroke:#fbf7ee; stroke-width:4px; fill:var(--ink); }
+.lbl.hi{ fill:var(--focus) !important; font-weight:600; }
+.lbl.sec{ fill:var(--accent) !important; }
+
+/* ---------- přepínání sad úloh ---------- */
+.set-row{ display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.set-row .set-label{ font-size:0.8rem; color:var(--ink-soft); margin-right:4px; }
+.set-row a.chip{ display:inline-flex; align-items:center; justify-content:center; min-height:34px; min-width:44px;
+  padding:4px 12px; text-decoration:none; color:var(--ink); font-family:'IBM Plex Mono', monospace; font-weight:600; }
+.set-row a.chip.on{ color:var(--paper); }
