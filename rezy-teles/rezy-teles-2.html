@@ -394,35 +394,41 @@
     t.solidName = 'jehlan';
     t.zadani = String.raw`Je dán pravidelný čtyřboký jehlan \(ABCDV\). Sestrojte řez rovinou \(KLM\), kde bod \(K\) je střed hrany \(AV\), bod \(L\) je střed hrany \(CV\) a bod \(M\) je bodem hrany \(BV\), \(|BM| : |MV| = 1 : 5\).`;
     t.pt('K', t.mid('A','V')); t.pt('L', t.mid('C','V')); t.pt('M', t.at('B','V',1/6));
-    t.pt('O', t.mid('A','C'));
-    t.pt('N', t.x('K','L','V','O'));
-    t.pt('R', t.x('M','N','D','V'));
+    t.pt('X', t.x('K','M','A','B')); t.pt('Y', t.x('L','M','C','B'));
+    t.pt('Z', t.x('X','Y','A','D'));
+    t.pt('R', t.x('Z','K','D','V'));
     t.point(0,'K','given'); t.point(0,'L','given'); t.point(0,'M','given');
-    t.side(1,'K','M'); t.side(1,'M','L');
-    t.line(2,'A','C',0,1); t.line(2,'B','D',0,1); t.seg(2,'V','O','proj'); t.point(2,'O','aux');
-    t.line(2,'K','L',-0.1,1.1); t.point(2,'N','aux');
-    t.line(3,'M','R',-0.08,1.12); t.point(3,'R','sec');
-    t.side(4,'R','K'); t.side(4,'L','R');
-    t.fill(5,['K','M','L','R']);
+    t.line(1,'K','X',-0.06,1.1); t.line(1,'B','X',0,1.3); t.side(1,'K','M'); t.point(1,'X','aux');
+    t.line(2,'L','Y',-0.06,1.1); t.line(2,'B','Y',0,1.3); t.side(2,'M','L'); t.point(2,'Y','aux');
+    t.line(3,'X','Z',-0.15,1.12);
+    t.line(4,'D','Z',0,1.1); t.point(4,'Z','aux');
+    t.line(4,'Z','R',-0.04,1.08); t.side(4,'K','R'); t.point(4,'R','sec');
+    t.side(5,'R','L');
+    t.fill(6,['K','M','L','R']);
     t.check = {plane:['K','L','M'], on:{K:'AV', M:'BV', L:'CV', R:'DV'}, poly:['K','M','L','R']};
     t.steps = [
-      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) a \(L\) jsou středy hran \(AV\) a \(CV\), bod \(M\) leží na hraně \(BV\) blízko vrcholu \(B\) (\(|BM| = \tfrac16|BV|\)).</p>`},
-      {title:'Stěny ABV a BCV', html:String.raw`<p>\(K, M\) leží ve stěně \(ABV\) a \(M, L\) ve stěně \(BCV\):</p><div class="formula">\(KM,\ ML\) — strany řezu</div>`},
-      {title:'Pomocná rovina BDV', html:String.raw`<p>Zbývá najít průsečík roviny řezu s hranou \(DV\). Ta leží v úhlopříčné rovině \(BDV\), v níž leží i bod \(M\) a výška \(VO\) jehlanu (\(O\) je střed podstavy).</p><p>Úsečka \(KL\) je střední příčka trojúhelníku \(ACV\), protíná proto výšku \(VO\) v jejím středu:</p><div class="formula">\(N \in KL \cap VO,\quad |VN| = |NO|\)</div><p>Bod \(N\) leží v rovině řezu i v rovině \(BDV\).</p>`},
-      {title:'Hrana DV', html:String.raw`<div class="formula">\(M, N \in BDV \;\Rightarrow\; R \in \overleftrightarrow{MN} \cap DV\)</div>`},
-      {title:'Stěny DAV a CDV', html:String.raw`<p>Spojíme \(R\) s body \(K\) a \(L\) (obě strany jsou neviditelné).</p>`},
-      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(KMLR\). Je souměrný podle roviny \(BDV\) (\(|KM| = |ML|\), \(|KR| = |RL|\)), jde tedy o <b>deltoid</b>.</p><div class="result-box"><p>\(|DR| : |RV| = 9 : 5\).</p></div><p class="note-small">Ověření v rovině \(BDV\) (souřadnice \(B = [0; 0]\), \(D = [2; 0]\), \(V = [1; 1]\)): \(M = [\tfrac16; \tfrac16]\), \(N = [1; \tfrac12]\), přímka \(MN\): \(y = \tfrac16 + \tfrac25(x - \tfrac16)\), přímka \(DV\): \(y = 2 - x\) \(\Rightarrow\) \(R = [\tfrac{19}{14}; \tfrac{9}{14}]\), tedy \(|DR| = \tfrac{9}{14}|DV|\).</p>`}
+      {title:'Zadané body K, L, M', html:String.raw`<p>\(K\) a \(L\) jsou středy hran \(AV\) a \(CV\), bod \(M\) leží na hraně \(BV\) blízko vrcholu \(B\) (\(|BM| = \tfrac16|BV|\)).</p><p>Žádný ze zadaných bodů neleží v rovině podstavy.</p>`},
+      {title:'Stěna ABV', html:String.raw`<p>Body \(K\) a \(M\) leží ve stěně \(ABV\), úsečka \(KM\) je strana řezu. Přímku \(KM\) protneme s prodlouženou hranou \(AB\):</p><div class="formula">\(X \in \overleftrightarrow{KM} \cap \overleftrightarrow{AB}\)</div><p>Bod \(X\) leží v rovině řezu i v rovině podstavy (za vrcholem \(B\)).</p>`},
+      {title:'Stěna BCV', html:String.raw`<p>Body \(M\) a \(L\) leží ve stěně \(BCV\), úsečka \(ML\) je strana řezu. Přímku \(ML\) protneme s prodlouženou hranou \(BC\):</p><div class="formula">\(Y \in \overleftrightarrow{ML} \cap \overleftrightarrow{BC}\)</div><p>Také bod \(Y\) leží v rovině podstavy (před vrcholem \(B\)).</p>`},
+      {title:'Průsečnice s rovinou podstavy', html:String.raw`<p>Přímka \(XY\) je průsečnicí roviny řezu s rovinou podstavy. Podstavu neprotíná — podstava proto žádnou stranu řezu neobsahuje.</p><div class="formula">\(\overleftrightarrow{XY} \subset ABC\)</div><p><b>Kontrola:</b> \(KL\) je střední příčka trojúhelníku \(ACV\), proto \(KL \parallel AC\). Rovina řezu je tedy rovnoběžná s \(AC\) a také \(XY \parallel AC\).</p>`},
+      {title:'Stěna DAV', html:String.raw`<p>Průsečnice \(XY\) protne prodlouženou hranu \(DA\) v bodě \(Z\) (před vrcholem \(A\)), který leží v rovině stěny \(DAV\).</p><div class="formula">\(Z \in \overleftrightarrow{XY} \cap \overleftrightarrow{AD};\quad Z, K \in DAV \;\Rightarrow\; R \in ZK \cap DV\)</div><p>Úsečka \(KR\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna CDV', html:String.raw`<p>Spojíme \(R\) a \(L\) (čárkovaně).</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(KMLR\). Je souměrný podle roviny \(BDV\) (\(|KM| = |ML|\), \(|KR| = |RL|\)), jde tedy o <b>deltoid</b>.</p><div class="result-box"><p>\(|BX| = |BY| = \tfrac14 a\), \(\;|AZ| = \tfrac54 a\), \(\;|DR| : |RV| = 9 : 5\).</p></div><p class="note-small">Ověření Menelaovou větou: v \(\triangle ABV\): \(\tfrac{|AX|}{|XB|}\cdot\tfrac{|BM|}{|MV|}\cdot\tfrac{|VK|}{|KA|} = 5 \cdot \tfrac15 \cdot 1 = 1\); v podstavě je \(XZ \parallel AC\), takže \(|AZ| = |AX| = \tfrac54 a\) a \(|DZ| = \tfrac94 a\); v \(\triangle DAV\): \(\tfrac{|DZ|}{|ZA|}\cdot\tfrac{|AK|}{|KV|}\cdot\tfrac{|VR|}{|RD|} = \tfrac95 \cdot 1 \cdot \tfrac59 = 1\).</p>`}
     ];
     t.zapis = [
       [0, String.raw`K;\ K = S_{AV}`],
       [0, String.raw`L;\ L = S_{CV}`],
       [0, String.raw`M;\ M \in BV,\ |BM| : |MV| = 1 : 5`],
-      [1, String.raw`KM,\ ML`, 'strany řezu'],
-      [2, String.raw`O;\ O \in AC \cap BD`],
-      [2, String.raw`N;\ N \in KL \cap VO`, 'rovina BDV'],
-      [3, String.raw`R;\ R \in \overleftrightarrow{MN} \cap DV`],
-      [4, String.raw`RK,\ LR`, 'strany řezu'],
-      [5, String.raw`\text{deltoid } KMLR`, 'řez']
+      [1, String.raw`KM`, 'strana řezu'],
+      [1, String.raw`X;\ X \in \overleftrightarrow{KM} \cap \overleftrightarrow{AB}`],
+      [2, String.raw`ML`, 'strana řezu'],
+      [2, String.raw`Y;\ Y \in \overleftrightarrow{ML} \cap \overleftrightarrow{BC}`],
+      [3, String.raw`\overleftrightarrow{XY}`, 'v rovině ABC'],
+      [4, String.raw`Z;\ Z \in \overleftrightarrow{XY} \cap \overleftrightarrow{AD}`],
+      [4, String.raw`R;\ R \in \overleftrightarrow{ZK} \cap DV`],
+      [4, String.raw`KR`, 'strana řezu'],
+      [5, String.raw`RL`, 'strana řezu'],
+      [6, String.raw`\text{deltoid } KMLR`, 'řez']
     ];
     TASKS.push(t);
   })();
