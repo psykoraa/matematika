@@ -162,34 +162,38 @@
     t.solidName = 'jehlan';
     t.zadani = String.raw`Je dán pravidelný čtyřboký jehlan \(ABCDV\). Sestrojte řez rovinou \(BPQ\), kde bod \(P\) je bodem hrany \(AV\), \(|AP| : |PV| = 2 : 1\) a bod \(Q\) náleží hraně \(CV\), \(|VQ| : |QC| = 2 : 1\).`;
     t.pt('P', t.at('A','V',2/3)); t.pt('Q', t.at('V','C',2/3));
-    t.pt('O', t.mid('A','C'));
-    t.pt('N', t.x('P','Q','V','O'));
-    t.pt('R', t.x('B','N','D','V'));
+    t.pt('Y', t.x('P','Q','A','C'));
+    t.pt('Z', t.x('B','Y','C','D'));
+    t.pt('R', t.x('Z','Q','D','V'));
     t.point(0,'P','given'); t.point(0,'Q','given');
     t.side(1,'B','P'); t.side(1,'B','Q');
-    t.line(2,'A','C',0,1); t.line(2,'B','D',0,1); t.seg(2,'V','O','proj'); t.point(2,'O','aux');
-    t.line(2,'P','Q',-0.1,1.1); t.point(2,'N','aux');
-    t.line(3,'B','R',0,1.1); t.point(3,'R','sec');
-    t.side(4,'P','R'); t.side(4,'Q','R');
-    t.fill(5,['B','Q','R','P']);
+    t.line(2,'A','Y',0,1.06); t.line(2,'P','Y',-0.08,1.06); t.point(2,'Y','aux');
+    t.line(3,'B','Y',-0.15,1.1);
+    t.line(4,'D','Z',0,1.1); t.point(4,'Z','aux');
+    t.line(4,'Z','R',-0.06,1.08); t.side(4,'Q','R'); t.point(4,'R','sec');
+    t.side(5,'R','P');
+    t.fill(6,['B','Q','R','P']);
     t.check = {plane:['B','P','Q'], on:{P:'AV', Q:'CV', R:'DV'}, poly:['B','Q','R','P']};
     t.steps = [
-      {title:'Zadané body B, P, Q', html:String.raw`<p>Rovina řezu prochází vrcholem \(B\). Bod \(P\) leží na hraně \(AV\) (třetinu od \(V\)), bod \(Q\) na hraně \(CV\) (třetinu od \(C\)).</p>`},
+      {title:'Zadané body B, P, Q', html:String.raw`<p>Rovina řezu prochází vrcholem \(B\). Bod \(P\) leží na hraně \(AV\) (třetinu od \(V\)), bod \(Q\) na hraně \(CV\) (třetinu od \(C\)).</p><p>Vrchol \(B\) je jediný zadaný bod v rovině podstavy.</p>`},
       {title:'Stěny ABV a BCV', html:String.raw`<p>\(B, P\) leží ve stěně \(ABV\), \(B, Q\) ve stěně \(BCV\):</p><div class="formula">\(BP,\ BQ\) — strany řezu</div>`},
-      {title:'Pomocná rovina BDV', html:String.raw`<p>Zbývá průsečík s hranou \(DV\). Hrana \(DV\) i bod \(B\) leží v úhlopříčné rovině \(BDV\), která obsahuje výšku \(VO\) (\(O\) je střed podstavy). Výška \(VO\) leží také v rovině \(ACV\), stejně jako úsečka \(PQ\):</p><div class="formula">\(N \in PQ \cap VO\)</div><p>Bod \(N\) leží v rovině řezu i v rovině \(BDV\).</p>`},
-      {title:'Hrana DV', html:String.raw`<div class="formula">\(B, N \in BDV \;\Rightarrow\; R \in \overleftrightarrow{BN} \cap DV\)</div>`},
-      {title:'Stěny DAV a CDV', html:String.raw`<p>Spojíme \(R\) s body \(P\) a \(Q\) (obě strany jsou neviditelné).</p>`},
-      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(BQRP\).</p><div class="result-box"><p>\(|ON| : |NV| = 5 : 4\), \(\;|DR| : |RV| = 5 : 2\).</p></div><p class="note-small">Ověření v rovině \(ACV\) (\(A = [0; 0]\), \(C = [2; 0]\), \(V = [1; 1]\)): \(P = [\tfrac23; \tfrac23]\), \(Q = [\tfrac53; \tfrac13]\), přímka \(PQ\) protne \(x = 1\) v \(y = \tfrac59\). V rovině \(BDV\) (\(B = [0; 0]\), \(D = [2; 0]\)): přímka \(y = \tfrac59 x\) protne \(DV\): \(y = 2 - x\) v bodě \([\tfrac97; \tfrac57]\), tedy \(|DR| = \tfrac57|DV|\).</p>`}
+      {title:'Pomocná rovina ACV', html:String.raw`<p>K průsečnici s rovinou podstavy potřebujeme ještě jeden její bod. Body \(P\) a \(Q\) leží v <b>úhlopříčné rovině</b> \(ACV\), která protíná podstavu v přímce \(AC\).</p><div class="formula">\(Y \in \overleftrightarrow{PQ} \cap \overleftrightarrow{AC}\)</div><p>Bod \(Y\) leží v rovině řezu i v rovině podstavy (za vrcholem \(C\)).</p>`},
+      {title:'Průsečnice s rovinou podstavy', html:String.raw`<p>Body \(B\) a \(Y\) leží v rovině řezu i v rovině podstavy, přímka \(BY\) je tedy jejich průsečnicí. Podstavu má s rovinou řezu společný jen vrchol \(B\).</p><div class="formula">\(\overleftrightarrow{BY} \subset ABC\)</div>`},
+      {title:'Stěna CDV', html:String.raw`<p>Průsečnice \(BY\) protne prodlouženou hranu \(CD\) v bodě \(Z\) (za vrcholem \(C\)), který leží v rovině stěny \(CDV\).</p><div class="formula">\(Z \in \overleftrightarrow{BY} \cap \overleftrightarrow{CD};\quad Z, Q \in CDV \;\Rightarrow\; R \in ZQ \cap DV\)</div><p>Úsečka \(QR\) je strana řezu (čárkovaně).</p>`},
+      {title:'Stěna DAV', html:String.raw`<p>Spojíme \(R\) a \(P\) (čárkovaně).</p>`},
+      {title:'Řez jehlanu', html:String.raw`<p>Řezem je čtyřúhelník \(BQRP\).</p><div class="result-box"><p>\(|CY| = \tfrac13|AC|\), \(\;|CZ| = \tfrac14 a\), \(\;|DR| : |RV| = 5 : 2\).</p></div><p class="note-small">Ověření Menelaovou větou: v \(\triangle ACV\): \(\tfrac{|AP|}{|PV|}\cdot\tfrac{|VQ|}{|QC|}\cdot\tfrac{|CY|}{|YA|} = 2 \cdot 2 \cdot \tfrac14 = 1\); v podstavě (\(A = [0; 0]\), \(B = [1; 0]\), \(C = [1; 1]\)) je \(Y = [\tfrac43; \tfrac43]\) a přímka \(BY\): \(y = 4(x - 1)\) protne \(CD\) (\(y = 1\)) v bodě \(Z = [\tfrac54; 1]\); v \(\triangle CDV\): \(\tfrac{|DZ|}{|ZC|}\cdot\tfrac{|CQ|}{|QV|}\cdot\tfrac{|VR|}{|RD|} = 5 \cdot \tfrac12 \cdot \tfrac25 = 1\).</p>`}
     ];
     t.zapis = [
       [0, String.raw`P;\ P \in AV,\ |AP| : |PV| = 2 : 1`],
       [0, String.raw`Q;\ Q \in CV,\ |VQ| : |QC| = 2 : 1`],
       [1, String.raw`BP,\ BQ`, 'strany řezu'],
-      [2, String.raw`O;\ O \in AC \cap BD`],
-      [2, String.raw`N;\ N \in PQ \cap VO`],
-      [3, String.raw`R;\ R \in \overleftrightarrow{BN} \cap DV`, 'rovina BDV'],
-      [4, String.raw`PR,\ QR`, 'strany řezu'],
-      [5, String.raw`\text{čtyřúhelník } BQRP`, 'řez']
+      [2, String.raw`Y;\ Y \in \overleftrightarrow{PQ} \cap \overleftrightarrow{AC}`, 'rovina ACV'],
+      [3, String.raw`\overleftrightarrow{BY}`, 'v rovině ABC'],
+      [4, String.raw`Z;\ Z \in \overleftrightarrow{BY} \cap \overleftrightarrow{CD}`],
+      [4, String.raw`R;\ R \in \overleftrightarrow{ZQ} \cap DV`],
+      [4, String.raw`QR`, 'strana řezu'],
+      [5, String.raw`RP`, 'strana řezu'],
+      [6, String.raw`\text{čtyřúhelník } BQRP`, 'řez']
     ];
     TASKS.push(t);
   })();
