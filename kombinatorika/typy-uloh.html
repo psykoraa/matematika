@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kombinatorika — určení typu úlohy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&family=STIX+Two+Text:ital,wght@0,400;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="../spolecne/styl.css">
+<style>
+:root{
+  --paper:#f5f0e3;
+  --surface:#fffcf5;
+  --surface-2:#ece4d1;
+  --ink:#212b34;
+  --ink-soft:#5d6b76;
+  --line:rgba(33,43,52,0.12);
+  --accent:#c9581f;
+  --accent-ink:#fff8f0;
+  --success:#28794f;
+  --success-bg:#e3efe0;
+  --danger:#b3392b;
+  --danger-bg:#f5e4de;
+  --focus:#1e6f66;
+  --shadow:0 1px 2px rgba(33,43,52,0.18);
+}
+
+.panel p{ margin:0 0 8px; font-size:0.9rem; line-height:1.55; }
+.panel p:last-child{ margin-bottom:0; }
+.panel b{ color:var(--ink); }
+.panel h3{
+  font-family:'Big Shoulders Display', sans-serif;
+  font-weight:700; font-size:1.1rem; letter-spacing:0.01em;
+  margin:18px 0 6px;
+}
+.panel h3:first-child{ margin-top:0; }
+
+/* ---------- zadání ---------- */
+.card{ text-align:left; padding:24px 26px 26px; }
+.task-head{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.task-head .cat-tag{ margin-bottom:0; }
+.task-text{
+  font-size:1.08rem;
+  line-height:1.6;
+  margin:0 0 22px;
+  color:var(--ink);
+}
+
+/* ---------- mřížka odpovědí ---------- */
+.ans-grid{
+  display:grid;
+  grid-template-columns:auto repeat(3, 1fr);
+  gap:8px;
+  align-items:stretch;
+}
+.ans-grid .col-head{
+  font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em;
+  color:var(--ink-soft); font-weight:600; text-align:center; padding-bottom:2px;
+}
+.ans-grid .row-head{
+  font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em;
+  color:var(--ink-soft); font-weight:600;
+  display:flex; align-items:center; padding-right:6px;
+}
+.ans{
+  font-family:'Work Sans', sans-serif;
+  font-size:0.92rem; font-weight:600;
+  min-height:52px;
+  padding:8px 10px;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--ink);
+  cursor:pointer;
+  line-height:1.25;
+  transition:background .12s, border-color .12s, color .12s;
+}
+.ans small{ display:block; font-weight:500; font-size:0.74rem; color:var(--ink-soft); margin-top:2px; }
+.ans:hover:not(:disabled){ border-color:var(--accent); }
+.ans:focus-visible{ outline:2px solid var(--focus); outline-offset:2px; }
+.ans:disabled{ cursor:default; }
+.ans.dim{ opacity:0.45; }
+.ans.excluded{ display:none; }
+.ans.right{ background:var(--success-bg); border-color:var(--success); color:var(--success); opacity:1; }
+.ans.right small{ color:var(--success); }
+.ans.wrong{ background:var(--danger-bg); border-color:var(--danger); color:var(--danger); opacity:1; }
+.ans.wrong small{ color:var(--danger); }
+
+@media (max-width:560px){
+  .ans-grid{ grid-template-columns:repeat(3, 1fr); }
+  .ans-grid .corner{ display:none; }
+  .ans-grid .row-head{ grid-column:1 / -1; padding:6px 0 0; }
+  .ans{ font-size:0.84rem; padding:8px 4px; }
+  .card{ padding:20px 16px 22px; }
+}
+
+/* ---------- vyhodnocení ---------- */
+.feedback{ color:var(--ink); }
+.feedback.ok .headline{ color:var(--success); }
+.feedback.bad .headline{ color:var(--danger); }
+.feedback p{ margin:6px 0; font-size:0.92rem; line-height:1.55; color:var(--ink); }
+.criteria{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; }
+.crit{
+  font-size:0.78rem; background:var(--surface); border:1px solid var(--line);
+  border-radius:999px; padding:3px 10px; color:var(--ink);
+}
+.crit b{ font-weight:700; }
+.formula{ color:var(--ink);
+  background:var(--surface); border-radius:8px; padding:4px 12px; margin-top:8px;
+  overflow-x:auto;
+}
+
+.hint-box{
+  margin-top:18px; background:var(--surface-2); border-radius:10px;
+  padding:12px 16px; font-size:0.9rem; line-height:1.55;
+}
+.hint-box[hidden]{ display:none; }
+.hint-box ol{ margin:6px 0 0; padding-left:1.3em; }
+
+/* ---------- teorie ---------- */
+.decision{ width:100%; border-collapse:collapse; font-size:0.88rem; margin-top:6px; }
+.decision th, .decision td{ border:1px solid var(--line); padding:8px 10px; text-align:center; }
+.decision th{ background:var(--surface-2); font-weight:600; }
+.decision td:first-child{ text-align:left; }
+.table-wrap{ overflow-x:auto; }
+.def{ border-left:3px solid var(--accent); padding:2px 0 2px 12px; margin:8px 0 12px; }
+.def p{ margin:0 0 4px; }
+.def .katex-display{ margin:0.3em 0; }
+.done-card{ text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="brand">
+    <div class="brand-lockup">
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="10" cy="12" r="5" stroke="var(--ink)" stroke-width="2"/>
+        <circle cx="22" cy="12" r="5" fill="var(--accent)" fill-opacity="0.3" stroke="var(--accent)" stroke-width="2"/>
+        <circle cx="34" cy="12" r="5" stroke="var(--ink)" stroke-width="2"/>
+        <path d="M10 18 L16 32 M22 18 L16 32 M22 18 L28 32 M34 18 L28 32" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>
+        <rect x="11" y="32" width="22" height="7" rx="3.5" stroke="var(--accent)" stroke-width="2"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Kombinatorické úlohy</h1>
+        <p>Rozpoznej typ: variace, permutace, nebo kombinace — bez opakování, či s opakováním?</p>
+      </div>
+    </div>
+    <div class="readout" aria-live="polite">
+      <div class="cell"><span class="label">Správně</span><span class="value" id="st-ok">0</span></div>
+      <div class="cell"><span class="label">Celkem</span><span class="value" id="st-all">0</span></div>
+      <div class="cell"><span class="label">Série</span><span class="value" id="st-streak">0</span></div>
+    </div>
+  </div>
+
+  <div class="top-tabs" role="tablist">
+    <button class="toptab on" data-tab="trenink" role="tab" aria-selected="true" type="button">Trénink</button>
+    <button class="toptab" data-tab="teorie" role="tab" aria-selected="false" type="button">Jak rozhodnout</button>
+  </div>
+
+  <!-- ============ TRÉNINK ============ -->
+  <section class="tab-section" id="tab-trenink">
+
+    <div class="panel">
+      <div class="panel-title collapsible" id="set-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="set-body">
+        <span class="panel-title-inner"><span class="toggle-arrow">▸</span> Které typy procvičovat</span>
+        <span id="set-summary">všech 6 typů</span>
+      </div>
+      <div class="panel-body" id="set-body" hidden>
+        <div class="row" id="type-chips"></div>
+        <div class="settings-foot">
+          <span class="hint">Vypnutý typ se nezadává a zmizí i z nabídky odpovědí.</span>
+          <span>
+            <button class="linklike" id="btn-all" type="button">Vybrat vše</button>
+            &nbsp;
+            <button class="linklike" id="btn-reset" type="button">Vynulovat skóre</button>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="task-card">
+      <div class="task-head">
+        <span class="cat-tag" id="task-counter">Úloha</span>
+        <button class="linklike" id="btn-hint" type="button" aria-expanded="false" aria-controls="hint-box">Nápověda</button>
+      </div>
+      <p class="task-text" id="task-text"></p>
+
+      <div class="ans-grid" id="ans-grid" role="group" aria-label="Typ úlohy">
+        <span class="corner"></span>
+        <span class="col-head">Variace</span>
+        <span class="col-head">Permutace</span>
+        <span class="col-head">Kombinace</span>
+
+        <span class="row-head">bez opakování</span>
+        <button class="ans" data-type="V" type="button">Variace<small>bez opakování</small></button>
+        <button class="ans" data-type="P" type="button">Permutace<small>bez opakování</small></button>
+        <button class="ans" data-type="K" type="button">Kombinace<small>bez opakování</small></button>
+
+        <span class="row-head">s opakováním</span>
+        <button class="ans" data-type="VO" type="button">Variace<small>s opakováním</small></button>
+        <button class="ans" data-type="PO" type="button">Permutace<small>s opakováním</small></button>
+        <button class="ans" data-type="KO" type="button">Kombinace<small>s opakováním</small></button>
+      </div>
+
+      <div class="hint-box" id="hint-box" hidden>
+        <b>Polož si tři otázky:</b>
+        <ol>
+          <li><b>Záleží na pořadí?</b> Ano → variace nebo permutace. Ne → kombinace.</li>
+          <li><b>Mohou se prvky opakovat?</b> Ano → „s opakováním“. Ne → „bez opakování“.</li>
+          <li><b>Použijí se všechny dané prvky, každý v předem daném počtu?</b> Ano → permutace. Vybírá se jen <i>k</i>-tice z <i>n</i> druhů → variace.</li>
+        </ol>
+      </div>
+
+      <div class="feedback" id="feedback" hidden aria-live="polite">
+        <div class="headline" id="fb-headline"></div>
+        <div class="criteria" id="fb-criteria"></div>
+        <p id="fb-why"></p>
+        <div class="formula" id="fb-formula"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="btn-next" type="button" hidden>Další úloha →</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============ TEORIE ============ -->
+  <section class="tab-section" id="tab-teorie" hidden>
+    <div class="panel">
+      <h3>Rozhodovací otázky</h3>
+      <div class="table-wrap">
+        <table class="decision">
+          <thead>
+            <tr><th>Typ skupiny</th><th>Záleží na pořadí?</th><th>Mohou se prvky opakovat?</th><th>Počet</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Variace bez opakování</td><td>ano</td><td>ne</td><td>$V(k,n)$</td></tr>
+            <tr><td>Permutace bez opakování</td><td>ano (všech <i>n</i> prvků)</td><td>ne</td><td>$P(n)$</td></tr>
+            <tr><td>Kombinace bez opakování</td><td>ne</td><td>ne</td><td>$K(k,n)$</td></tr>
+            <tr><td>Variace s opakováním</td><td>ano</td><td>ano (libovolně)</td><td>$V'(k,n)$</td></tr>
+            <tr><td>Permutace s opakováním</td><td>ano (všechny prvky)</td><td>ano (v daném počtu)</td><td>$P'(k_1,\dots,k_n)$</td></tr>
+            <tr><td>Kombinace s opakováním</td><td>ne</td><td>ano</td><td>$K'(k,n)$</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Skupiny bez opakování</h3>
+      <div class="def">
+        <p><b><i>k</i>-členná variace z <i>n</i> prvků</b> je uspořádaná <i>k</i>-tice sestavená z těchto prvků tak, že každý se v ní vyskytuje nejvýše jednou.</p>
+        $$V(k,n)=n\cdot(n-1)\cdot(n-2)\cdots(n-k+1)=\frac{n!}{(n-k)!}$$
+      </div>
+      <div class="def">
+        <p><b>Permutace z <i>n</i> prvků</b> je uspořádaná <i>n</i>-tice sestavená z těchto prvků tak, že každý se v ní vyskytuje právě jednou (variace pro <i>k</i> = <i>n</i>).</p>
+        $$P(n)=n!$$
+      </div>
+      <div class="def">
+        <p><b><i>k</i>-členná kombinace z <i>n</i> prvků</b> je neuspořádaná <i>k</i>-tice sestavená z těchto prvků tak, že každý se v ní vyskytuje nejvýše jednou.</p>
+        $$K(k,n)=\binom{n}{k}=\frac{n!}{k!\cdot(n-k)!}$$
+      </div>
+
+      <h3>Skupiny s opakováním</h3>
+      <div class="def">
+        <p><b><i>k</i>-členná variace s opakováním z <i>n</i> prvků</b> je uspořádaná <i>k</i>-tice sestavená z těchto prvků tak, že každý se v ní vyskytuje nejvýše <i>k</i>-krát.</p>
+        $$V'(k,n)=n^k$$
+      </div>
+      <div class="def">
+        <p><b>Permutace s opakováním z <i>n</i> prvků</b> je uspořádaná <i>k</i>-tice sestavená z těchto prvků tak, že každý se v ní vyskytuje aspoň jednou; jednotlivé prvky se opakují <i>k</i><sub>1</sub>-krát, <i>k</i><sub>2</sub>-krát, …, <i>k<sub>n</sub></i>-krát.</p>
+        $$P'(k_1,k_2,\dots,k_n)=\frac{(k_1+k_2+\dots+k_n)!}{k_1!\cdot k_2!\cdots k_n!}$$
+      </div>
+      <div class="def">
+        <p><b><i>k</i>-členná kombinace s opakováním z <i>n</i> prvků</b> je neuspořádaná <i>k</i>-tice sestavená z těchto prvků tak, že každý se v ní vyskytuje nejvýše <i>k</i>-krát.</p>
+        $$K'(k,n)=\binom{n+k-1}{k}$$
+      </div>
+      <p class="hint">Definice a značení podle učebnice Calda, Dupač: Kombinatorika, pravděpodobnost, statistika, články 1.2–1.7.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Typické poznávací znaky</h3>
+      <p><b>Variace:</b> funkce (předseda, místopředseda…), medaile, pořadí na stupních, různobarevné pruhy vlajky, čísla s různými číslicemi.</p>
+      <p><b>Permutace:</b> „seřaď všechny“, zasedací pořádek pro všechny, pořadí vystoupení, přesmyčky slova s různými písmeny.</p>
+      <p><b>Kombinace:</b> výběr skupiny/družstva/delegace, zápasy „každý s každým“ jednokolově, podání rukou, přímky a trojúhelníky z bodů, losování čísel.</p>
+      <p><b>Variace s opakováním:</b> PIN, kódové zámky, tipovací tikety, posloupnosti hodů kostkou nebo mincí, rozmísťování <i>rozlišitelných</i> předmětů do přihrádek.</p>
+      <p><b>Permutace s opakováním:</b> přesmyčky slov s opakujícími se písmeny, řazení stejných (nerozlišitelných) předmětů, nejkratší cesty ve čtvercové síti.</p>
+      <p><b>Kombinace s opakováním:</b> nákup kusů z několika druhů zboží, hod několika stejnými kostkami najednou, rozdělení <i>stejných</i> předmětů mezi osoby, počty hlasů.</p>
+    </div>
+  </section>
+
+  <footer>Matematika — kombinatorika: určení typu úlohy</footer>
+</div>
+
+<script>
+/* =====================================================================
+   Typy:  V  = variace bez opakování      V(k,n)
+          P  = permutace bez opakování    P(n)
+          K  = kombinace bez opakování    K(k,n)
+          VO = variace s opakováním       V'(k,n)
+          PO = permutace s opakováním     P'(k1,...,km)
+          KO = kombinace s opakováním     K'(k,n)
+   Počet se počítá z parametrů (k, n, ks); správnost všech hodnot je
+   ověřena nezávislým výčtem (rekurzivním počítáním skupin).
+   ===================================================================== */
+var TYPES = {
+  V:  { name:'Variace bez opakování',    order:true,  rep:false },
+  P:  { name:'Permutace bez opakování',  order:true,  rep:false },
+  K:  { name:'Kombinace bez opakování',  order:false, rep:false },
+  VO: { name:'Variace s opakováním',     order:true,  rep:true  },
+  PO: { name:'Permutace s opakováním',   order:true,  rep:true  },
+  KO: { name:'Kombinace s opakováním',   order:false, rep:true  }
+};
+var TYPE_ORDER = ['V','P','K','VO','PO','KO'];
+
+var TASKS = [
+  /* ---------- variace bez opakování ---------- */
+  { t:'V', k:3, n:6,
+    text:'K sestavení vlajky, která má být složena ze tří různobarevných vodorovných pruhů, je k dispozici látka šesti barev. Kolik různých vlajek lze sestavit?',
+    why:'Záleží na pořadí pruhů (nahoře, uprostřed, dole) a barvy se nesmějí opakovat. Vybíráme uspořádanou trojici (<i>k</i> = 3) ze šesti barev (<i>n</i> = 6).' },
+  { t:'V', k:3, n:12,
+    text:'Výbor turistického oddílu má 12 členů. Kolika způsoby z nich lze zvolit předsedu, místopředsedu a pokladníka, jestliže nikdo nemůže zastávat dvě funkce?',
+    why:'Funkce jsou různé, takže záleží na tom, kdo dostane kterou (záleží na pořadí). Jedna osoba nemůže mít dvě funkce — bez opakování. <i>k</i> = 3, <i>n</i> = 12.' },
+  { t:'V', k:3, n:7,
+    text:'Kolik trojciferných čísel lze zapsat pomocí číslic 1, 2, 3, 4, 5, 6, 7, jestliže se v žádném z nich nesmí žádná číslice opakovat?',
+    why:'Na pořadí číslic záleží (123 ≠ 321), číslice se neopakují. Uspořádaná trojice ze sedmi číslic: <i>k</i> = 3, <i>n</i> = 7.' },
+  { t:'V', k:5, n:9,
+    text:'Třída má v rozvrhu devět předmětů, z nichž každý může být v jednom dni nejvýše jednu hodinu. Kolika způsoby lze sestavit rozvrh na den, v němž je pět vyučovacích hodin?',
+    why:'Záleží na tom, který předmět je kterou hodinu (pořadí), předmět se neopakuje. Vybíráme uspořádanou pětici z devíti předmětů: <i>k</i> = 5, <i>n</i> = 9.' },
+  { t:'V', k:3, n:15,
+    text:'Závodu se účastní 15 cyklistů. Kolika způsoby mohou být rozděleny zlatá, stříbrná a bronzová medaile?',
+    why:'Zlatá, stříbrná a bronzová medaile jsou různé — záleží na pořadí. Jeden závodník nezíská dvě medaile. <i>k</i> = 3, <i>n</i> = 15.' },
+  { t:'V', k:4, n:10,
+    text:'Máme deset různých knih. Kolika způsoby lze na poličku postavit vedle sebe čtyři z nich?',
+    why:'Na poličce záleží na pořadí knih a každá kniha je jen jedna (neopakuje se). Nestavíme ale všechny knihy, jen čtyři: <i>k</i> = 4, <i>n</i> = 10 — proto variace, ne permutace.' },
+  { t:'V', k:2, n:6,
+    text:'Hokejové ligy se účastní šest mužstev. Hraje se dvoukolově každý s každým — jednou na domácím a jednou na hostujícím hřišti. Kolik zápasů se sehraje?',
+    why:'Zápas je určen dvojicí mužstev, v níž záleží na pořadí (kdo je domácí a kdo host). Mužstvo nehraje samo se sebou. Uspořádané dvojice: <i>k</i> = 2, <i>n</i> = 6.' },
+  { t:'V', k:3, n:20,
+    text:'Ve třídě je 20 žáků. Kolika způsoby lze mezi ně rozdělit 1., 2. a 3. cenu ve školní soutěži, jestliže každý žák může dostat nejvýše jednu cenu?',
+    why:'Ceny jsou různé (záleží na pořadí), žák nedostane dvě ceny (bez opakování). <i>k</i> = 3, <i>n</i> = 20.' },
+  { t:'V', k:5, n:10,
+    text:'Kolik různých pětimístných číselných kódů lze vytvořit z číslic 0 až 9, jestliže se v kódu žádná číslice nesmí opakovat? (Kód může začínat nulou.)',
+    why:'V kódu záleží na pořadí a číslice se nesmějí opakovat. Uspořádaná pětice z deseti číslic: <i>k</i> = 5, <i>n</i> = 10.' },
+  { t:'V', k:2, n:5,
+    text:'Kolik dvojjazyčných slovníků je třeba, aby bylo možné překládat přímo mezi pěti jazyky každým směrem (slovník česko-anglický je jiný než anglicko-český)?',
+    why:'Slovník je určen uspořádanou dvojicí jazyků (z jakého a do jakého), jazyk se neopakuje. <i>k</i> = 2, <i>n</i> = 5.' },
+  { t:'V', k:4, n:8,
+    text:'Čtyři místnosti chceme vymalovat tak, aby každá měla jinou barvu. V nabídce je osm barev. Kolika způsoby to lze provést?',
+    why:'Místnosti jsou rozlišené, takže záleží na tom, která barva je kde (pořadí). Barvy se nesmějí opakovat. <i>k</i> = 4, <i>n</i> = 8.' },
+
+  /* ---------- permutace bez opakování ---------- */
+  { t:'P', n:6,
+    text:'K návrhu zákona chce vystoupit šest poslanců. Kolik je všech možných pořadí jejich vystoupení?',
+    why:'Řadíme všech šest poslanců, každý vystoupí právě jednou, záleží na pořadí. Permutace z <i>n</i> = 6 prvků.' },
+  { t:'P', n:5,
+    text:'Kolika způsoby se může pět hostů posadit na pět židlí v řadě?',
+    why:'Usazujeme všech pět hostů na všech pět míst, záleží na pořadí, nikdo se neopakuje. <i>n</i> = 5.' },
+  { t:'P', n:7,
+    text:'Kolik různých „slov“ (i nesmyslných) vznikne přeházením všech písmen slova POHÁDKY?',
+    why:'Používáme všechna písmena, každé právě jednou (v POHÁDKY jsou všechna písmena různá), a záleží na pořadí. <i>n</i> = 7.' },
+  { t:'P', n:8,
+    text:'Kolika způsoby lze seřadit osm závodních automobilů na startu do jedné řady?',
+    why:'Řadíme všech osm aut, záleží na pořadí, žádné auto není dvakrát. <i>n</i> = 8.' },
+  { t:'P', n:6,
+    text:'Kolik šesticiferných čísel lze zapsat pomocí číslic 1, 2, 3, 4, 5, 6, jestliže je každá z nich použita právě jednou?',
+    why:'Použijeme všech šest číslic, každou právě jednou, a záleží na pořadí. <i>n</i> = 6.' },
+  { t:'P', n:4,
+    text:'Kolika způsoby lze postavit na poličku vedle sebe čtyři různé knihy?',
+    why:'Na poličku dáváme všechny čtyři knihy, záleží na pořadí. <i>n</i> = 4.' },
+  { t:'P', n:6,
+    text:'Třída má v pondělí šest hodin a šest různých předmětů, z nichž každý je právě jednu hodinu. Kolika způsoby lze sestavit pondělní rozvrh?',
+    why:'Rozmísťujeme všech šest předmětů na všech šest hodin, každý právě jednou, záleží na pořadí. <i>n</i> = 6. (Srovnejte s úlohou, kde se vybírá 5 hodin z 9 předmětů — to jsou variace.)' },
+  { t:'P', n:10,
+    text:'Pořadí vystoupení deseti soutěžících v pěvecké soutěži se losuje. Kolik je možných výsledků losování?',
+    why:'Losujeme pořadí všech deseti soutěžících, každý vystoupí právě jednou. <i>n</i> = 10.' },
+  { t:'P', n:7,
+    text:'Trenér určuje pořadí, v němž bude sedm hráčů kopat pokutové kopy. Každý hráč kope právě jednou. Kolik je možností?',
+    why:'Řadíme všech sedm hráčů, každého právě jednou, záleží na pořadí. <i>n</i> = 7.' },
+  { t:'P', n:5,
+    text:'Kolika způsoby lze do řady vedle sebe uložit pět kuliček, z nichž každá má jinou barvu?',
+    why:'Kuličky jsou navzájem různé, použijeme všechny a záleží na pořadí. <i>n</i> = 5.' },
+
+  /* ---------- kombinace bez opakování ---------- */
+  { t:'K', k:2, n:8,
+    text:'Volejbalového turnaje se účastní osm družstev. Hraje se jednokolově systémem každý s každým. Kolik zápasů se sehraje?',
+    why:'Zápas je určen dvojicí družstev, u níž nezáleží na pořadí (A–B je totéž co B–A), družstvo nehraje samo se sebou. <i>k</i> = 2, <i>n</i> = 8.' },
+  { t:'K', k:4, n:25,
+    text:'Ze 25 žáků třídy má učitel vybrat čtyři, kteří pojedou na matematickou soutěž. Kolika způsoby to může udělat?',
+    why:'Vybíráme skupinu, všichni vybraní mají stejnou roli — nezáleží na pořadí. Žák nemůže být vybrán dvakrát. <i>k</i> = 4, <i>n</i> = 25.' },
+  { t:'K', k:6, n:49,
+    text:'V loterii se losuje šest čísel ze 49. Kolik různých výsledků losování (bez ohledu na pořadí tažení) je možných?',
+    why:'Na pořadí tažených čísel nezáleží a vytažené číslo se do osudí nevrací (neopakuje se). <i>k</i> = 6, <i>n</i> = 49.' },
+  { t:'K', k:2, n:10,
+    text:'V rovině je dáno deset bodů, z nichž žádné tři neleží na jedné přímce. Kolik přímek je těmito body určeno?',
+    why:'Přímka je určena dvojicí bodů, u níž nezáleží na pořadí (přímka AB = přímka BA). <i>k</i> = 2, <i>n</i> = 10.' },
+  { t:'K', k:3, n:9,
+    text:'V rovině je dáno devět bodů, z nichž žádné tři neleží na jedné přímce. Kolik trojúhelníků s vrcholy v těchto bodech existuje?',
+    why:'Trojúhelník je určen trojicí vrcholů, na jejich pořadí nezáleží. <i>k</i> = 3, <i>n</i> = 9.' },
+  { t:'K', k:2, n:12,
+    text:'Na schůzce se sešlo 12 lidí a každý si podal ruku s každým právě jednou. Kolik podání rukou proběhlo?',
+    why:'Podání rukou je určeno dvojicí osob, nezáleží na pořadí, nikdo si nepodává ruku sám se sebou. <i>k</i> = 2, <i>n</i> = 12.' },
+  { t:'K', k:4, n:32,
+    text:'Z balíčku 32 různých karet dostane hráč do ruky čtyři karty. Kolik různých „ruk“ může dostat?',
+    why:'Na pořadí karet v ruce nezáleží a každá karta je v balíčku jen jednou. <i>k</i> = 4, <i>n</i> = 32.' },
+  { t:'K', k:3, n:10,
+    text:'Student si má z nabídky deseti volitelných předmětů zapsat tři různé. Kolika způsoby si může vybrat?',
+    why:'Výběr tří předmětů — nezáleží na pořadí, předmět nelze zapsat dvakrát. <i>k</i> = 3, <i>n</i> = 10.' },
+  { t:'K', k:3, n:8,
+    text:'Pizzerie nabízí osm druhů přísad. Kolika způsoby si lze vybrat pizzu se třemi různými přísadami?',
+    why:'Na pořadí přísad nezáleží a přísady mají být různé. <i>k</i> = 3, <i>n</i> = 8.' },
+  { t:'K', k:2, n:7,
+    text:'Petr má sedm knih, o které se zajímá jeho kamarád. Kolika způsoby z nich může vybrat dvě, které mu půjčí?',
+    why:'Vybíráme dvojici knih, nezáleží na pořadí, kniha se neopakuje. <i>k</i> = 2, <i>n</i> = 7.' },
+  { t:'K', k:3, n:6,
+    text:'Kolik tříprvkových podmnožin má šestiprvková množina?',
+    why:'V množině nezáleží na pořadí prvků a prvky se v ní neopakují. <i>k</i> = 3, <i>n</i> = 6.' },
+
+  /* ---------- variace s opakováním ---------- */
+  { t:'VO', k:4, n:10,
+    text:'Kolik různých čtyřmístných PIN kódů lze vytvořit z číslic 0 až 9, jestliže se číslice mohou opakovat?',
+    why:'V kódu záleží na pořadí a číslice se mohou opakovat (např. 7 7 0 7). <i>k</i> = 4, <i>n</i> = 10.' },
+  { t:'VO', k:4, n:2,
+    text:'Kolik různých značek Morseovy abecedy lze sestavit ze čtyř znaků, z nichž každý je tečka, nebo čárka?',
+    why:'Záleží na pořadí teček a čárek a znaky se opakují. Uspořádaná čtveřice ze dvou prvků: <i>k</i> = 4, <i>n</i> = 2.' },
+  { t:'VO', k:3, n:10,
+    text:'Kufřík má číselný zámek se třemi kotouči, na každém z nich jsou číslice 0 až 9. Kolik různých nastavení zámku existuje?',
+    why:'Kotouče jsou rozlišené (záleží na pořadí) a na různých kotoučích může být stejná číslice. <i>k</i> = 3, <i>n</i> = 10.' },
+  { t:'VO', k:10, n:4,
+    text:'Test má deset otázek a u každé se vybírá jedna z odpovědí a, b, c, d. Kolika různými způsoby lze test vyplnit, odpoví-li žák na všechny otázky?',
+    why:'Otázky jsou očíslované (záleží na pořadí) a stejnou odpověď lze zvolit u více otázek. <i>k</i> = 10, <i>n</i> = 4.' },
+  { t:'VO', k:12, n:3,
+    text:'Na tiketu se tipují výsledky dvanácti fotbalových zápasů; u každého se zvolí 1 (výhra domácích), 0 (remíza) nebo 2 (výhra hostů). Kolik různých tiketů lze vyplnit?',
+    why:'Zápasy jsou rozlišené (záleží na pořadí) a tipy 1, 0, 2 se opakují. <i>k</i> = 12, <i>n</i> = 3.' },
+  { t:'VO', k:3, n:6,
+    text:'Hrací kostkou hodíme třikrát po sobě a zapisujeme výsledky v pořadí, v jakém padly. Kolik různých záznamů můžeme získat?',
+    why:'Záleží na pořadí hodů (1. hod, 2. hod, 3. hod) a čísla se mohou opakovat. <i>k</i> = 3, <i>n</i> = 6.' },
+  { t:'VO', k:5, n:3,
+    text:'Na panelu je pět žárovek, z nichž každá může svítit zeleně, žlutě, nebo červeně. Kolik různých stavů může panel signalizovat?',
+    why:'Žárovky jsou rozlišené místem (záleží na pořadí) a barvy se mohou opakovat. <i>k</i> = 5, <i>n</i> = 3.' },
+  { t:'VO', k:3, n:5,
+    text:'Kolik trojciferných čísel lze zapsat pomocí číslic 1, 2, 3, 4, 5, jestliže se číslice mohou opakovat?',
+    why:'Na pořadí číslic záleží a číslice se mohou opakovat (např. 155). <i>k</i> = 3, <i>n</i> = 5.' },
+  { t:'VO', k:6, n:2,
+    text:'Minci hodíme šestkrát po sobě a zapisujeme posloupnost výsledků (líc, rub). Kolik různých posloupností může vzniknout?',
+    why:'Záleží na pořadí hodů a líc i rub se opakují. <i>k</i> = 6, <i>n</i> = 2.' },
+  { t:'VO', k:4, n:3,
+    text:'Čtyři různé dopisy máme vhodit do tří poštovních schránek; do jedné schránky můžeme vhodit libovolný počet dopisů. Kolika způsoby to lze provést?',
+    why:'Každému ze čtyř rozlišených dopisů přiřadíme jednu ze tří schránek — vznikne uspořádaná čtveřice schránek, v níž se schránky mohou opakovat. <i>k</i> = 4, <i>n</i> = 3.' },
+  { t:'VO', k:3, n:26,
+    text:'Kolik různých trojpísmenných „slov“ lze utvořit z 26 písmen anglické abecedy, mohou-li se písmena opakovat?',
+    why:'Záleží na pořadí písmen a písmena se mohou opakovat. <i>k</i> = 3, <i>n</i> = 26.' },
+
+  /* ---------- permutace s opakováním ---------- */
+  { t:'PO', ks:[3,2,1], el:'A, N, S',
+    text:'Kolik různých „slov“ (i nesmyslných) vznikne přeházením všech písmen slova ANANAS?',
+    why:'Používáme všechna písmena a záleží na pořadí; písmeno A je třikrát, N dvakrát, S jednou. Přehozením stejných písmen nové slovo nevznikne.' },
+  { t:'PO', ks:[3,1,1,1,1], el:'O, K, L, T, Č',
+    text:'Kolika způsoby lze přemístit písmena slova KOLOTOČ?',
+    why:'Používáme všech sedm písmen, záleží na pořadí; O je třikrát, ostatní písmena K, L, T, Č po jednom.' },
+  { t:'PO', ks:[3,2,2], el:'1, 2, 5',
+    text:'Kolik sedmiciferných čísel lze sestavit ze tří jedniček, dvou dvojek a dvou pětek, jestliže použijeme všechny tyto číslice?',
+    why:'Použijeme všechny dané číslice v předepsaném počtu (1 třikrát, 2 dvakrát, 5 dvakrát) a záleží na pořadí.' },
+  { t:'PO', ks:[3,2,4], el:'modrý, červený, žlutý',
+    text:'Na poličku máme postavit do řady tři stejné modré, dva stejné červené a čtyři stejné žluté hrnky. Kolika způsoby to lze provést?',
+    why:'Řadíme všechny hrnky, záleží na pořadí, ale hrnky téže barvy jsou nerozlišitelné: modré třikrát, červené dvakrát, žluté čtyřikrát.' },
+  { t:'PO', ks:[5,3], el:'bílá, černá',
+    text:'Kolika způsoby lze do řady uložit pět bílých a tři černé kuličky, jsou-li kuličky téže barvy nerozlišitelné?',
+    why:'Řadíme všech osm kuliček, záleží na pořadí, bílá se opakuje pětkrát a černá třikrát.' },
+  { t:'PO', ks:[4,3], el:'krok vpravo, krok nahoru',
+    text:'Ve čtvercové síti se máme dostat z bodu A do bodu B, který leží o čtyři políčka vpravo a o tři políčka výš. Smíme jít jen vpravo nebo nahoru. Kolik je takových nejkratších cest?',
+    why:'Každá cesta je uspořádaná sedmice kroků, v níž je krok vpravo čtyřikrát a krok nahoru třikrát. Použijí se všechny kroky a záleží na jejich pořadí.' },
+  { t:'PO', ks:[2,3,2,1,1,1], el:'M, A, T, E, I, K',
+    text:'Kolik různých „slov“ (i nesmyslných) lze vytvořit přeházením všech písmen slova MATEMATIKA?',
+    why:'Používáme všech deset písmen, záleží na pořadí; M je dvakrát, A třikrát, T dvakrát, E, I, K po jednom.' },
+  { t:'PO', ks:[2,2,2,1,1], el:'věž, jezdec, střelec, král, dáma',
+    text:'Na první řadu šachovnice (osm políček) máme rozestavit bílé figury: dvě věže, dva jezdce, dva střelce, krále a dámu. Kolika způsoby to lze udělat, jsou-li figury téhož druhu nerozlišitelné?',
+    why:'Rozmísťujeme všech osm figur na osm políček v řadě (záleží na pořadí); věž, jezdec a střelec se opakují dvakrát.' },
+  { t:'PO', ks:[2,2,2], el:'červená, modrá, zelená',
+    text:'Na stožár nad sebe vyvěšujeme šest vlajek: dvě stejné červené, dvě stejné modré a dvě stejné zelené. Kolik různých signálů lze vytvořit, použijeme-li vždy všech šest vlajek?',
+    why:'Použijeme všechny vlajky, záleží na pořadí, každá barva se opakuje dvakrát.' },
+
+  /* ---------- kombinace s opakováním ---------- */
+  { t:'KO', k:4, n:6,
+    text:'Cukrárna nabízí šest druhů zákusků, každého druhu má dostatek. Kolika způsoby lze koupit čtyři zákusky?',
+    why:'Na pořadí nákupu nezáleží a druhy se mohou opakovat (např. tři věnečky a jeden špiček). <i>k</i> = 4, <i>n</i> = 6.' },
+  { t:'KO', k:3, n:6,
+    text:'Hodíme najednou třemi stejnými hracími kostkami. Kolik různých výsledků (neuspořádaných trojic počtů ok) může padnout?',
+    why:'Kostky jsou stejné, proto nezáleží na pořadí, a počty ok se mohou opakovat. <i>k</i> = 3, <i>n</i> = 6.' },
+  { t:'KO', k:4, n:4,
+    text:'V peněžence jsou mince v hodnotách 1 Kč, 2 Kč, 5 Kč a 10 Kč, každá hodnota aspoň čtyřikrát. Kolika způsoby z ní lze vybrat čtyři mince (rozlišujeme jen jejich hodnoty)?',
+    why:'Na pořadí mincí nezáleží a hodnoty se mohou opakovat. <i>k</i> = 4, <i>n</i> = 4.' },
+  { t:'KO', k:8, n:3,
+    text:'Kolika způsoby si mohou tři děti rozdělit osm stejných jablek? (Některé dítě nemusí dostat nic.)',
+    why:'Jablka jsou stejná, takže rozhoduje jen, kolik jich kdo dostane. Každé jablko „označíme“ jménem dítěte — vznikne neuspořádaná osmice ze tří jmen, jména se opakují. <i>k</i> = 8, <i>n</i> = 3.' },
+  { t:'KO', k:7, n:10,
+    text:'V novinovém stánku je deset druhů pohlednic, od každého druhu padesát kusů. Kolika způsoby lze koupit sedm pohlednic?',
+    why:'Na pořadí nezáleží a druhy pohlednic se mohou opakovat. <i>k</i> = 7, <i>n</i> = 10.' },
+  { t:'KO', k:5, n:4,
+    text:'V sáčku jsou bonbony čtyř barev, od každé barvy aspoň pět; bonbony téže barvy jsou nerozlišitelné. Kolika způsoby lze vybrat pět bonbonů?',
+    why:'Na pořadí výběru nezáleží a barvy se mohou opakovat. <i>k</i> = 5, <i>n</i> = 4.' },
+  { t:'KO', k:6, n:3,
+    text:'Kolik řešení má rovnice <i>x</i> + <i>y</i> + <i>z</i> = 6 v množině celých nezáporných čísel?',
+    why:'Řešení odpovídá neuspořádané šestici z „písmen“ <i>x</i>, <i>y</i>, <i>z</i> (např. <i>x x y z z z</i> ↔ <i>x</i> = 2, <i>y</i> = 1, <i>z</i> = 3); písmena se opakují. <i>k</i> = 6, <i>n</i> = 3.' },
+  { t:'KO', k:3, n:6,
+    text:'Kolik navzájem neshodných kvádrů lze vytvořit, jestliže délky jejich hran (v centimetrech) jsou přirozená čísla nejvýše rovná šesti?',
+    why:'Kvádr je určen trojicí rozměrů, na pořadí nezáleží (kvádr s rozměry 2, 3, 5 je týž jako kvádr s rozměry 5, 2, 3) a rozměry se mohou opakovat. <i>k</i> = 3, <i>n</i> = 6.' },
+  { t:'KO', k:20, n:3,
+    text:'Ve volbě předsedy třídy hlasuje 20 žáků, každý tajně pro jednoho ze tří kandidátů. Kolik různých výsledků hlasování (počtů hlasů pro jednotlivé kandidáty) může nastat?',
+    why:'Hlasování je tajné, výsledek určují jen počty hlasů — nezáleží na pořadí a kandidáti se opakují. Neuspořádaná dvacetice ze tří kandidátů: <i>k</i> = 20, <i>n</i> = 3.' },
+  { t:'KO', k:3, n:5,
+    text:'Do pěti různých krabic rozmísťujeme tři stejné míčky; do jedné krabice se jich vejde libovolný počet. Kolika způsoby to lze provést?',
+    why:'Míčky jsou stejné, rozhoduje jen, do kterých krabic přijdou — každý míček „označíme“ krabicí. Neuspořádaná trojice z pěti krabic, krabice se mohou opakovat. <i>k</i> = 3, <i>n</i> = 5.' },
+  { t:'KO', k:3, n:4,
+    text:'Kavárna nabízí čtyři druhy kávy. Tři kamarádi si objednají každý jednu kávu a obsluha si zapíše jen, kolik kterého druhu má přinést. Kolik různých objednávek může obsluha zapsat?',
+    why:'Na objednávce nezáleží na pořadí a druhy kávy se mohou opakovat. <i>k</i> = 3, <i>n</i> = 4.' }
+];
+
+/* ---------- výpočty (BigInt) ---------- */
+function fact(n){ var r = 1n; for (var i = 2n; i <= BigInt(n); i++) r *= i; return r; }
+function binom(n, k){ return fact(n) / (fact(k) * fact(n - k)); }
+function countOf(task){
+  switch (task.t){
+    case 'V':  return fact(task.n) / fact(task.n - task.k);
+    case 'P':  return fact(task.n);
+    case 'K':  return binom(task.n, task.k);
+    case 'VO': return BigInt(task.n) ** BigInt(task.k);
+    case 'PO': { var s = 0, d = 1n; task.ks.forEach(function(x){ s += x; d *= fact(x); }); return fact(s) / d; }
+    case 'KO': return binom(task.n + task.k - 1, task.k);
+  }
+}
+/* číslo s mezerami po trojicích (od pěti cifer), pro KaTeX */
+function fmtTex(big){
+  var s = big.toString();
+  if (s.length < 5) return s;
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+}
+function formulaTex(task){
+  var r = fmtTex(countOf(task)), k = task.k, n = task.n, parts = [];
+  switch (task.t){
+    case 'V':
+      for (var i = 0; i < k; i++) parts.push(n - i);
+      return 'V(' + k + ',' + n + ')=' + parts.join('\\cdot ') + '=' + r;
+    case 'P':
+      return 'P(' + n + ')=' + n + '!=' + r;
+    case 'K':
+      return 'K(' + k + ',' + n + ')=\\binom{' + n + '}{' + k + '}=\\frac{' + n + '!}{' + k + '!\\cdot ' + (n - k) + '!}=' + r;
+    case 'VO':
+      return "V'(" + k + ',' + n + ')=' + n + '^{' + k + '}=' + r;
+    case 'PO': {
+      var s = task.ks.reduce(function(a, b){ return a + b; }, 0);
+      var den = task.ks.filter(function(x){ return x > 1; }).map(function(x){ return x + '!'; });
+      return "P'(" + task.ks.join(',') + ')=\\frac{' + s + '!}{' + (den.length ? den.join('\\cdot ') : '1') + '}=' + r;
+    }
+    case 'KO':
+      return "K'(" + k + ',' + n + ')=\\binom{' + (n + k - 1) + '}{' + k + '}=' + r;
+  }
+}
+
+/* ---------- stav ---------- */
+var enabled = { V:true, P:true, K:true, VO:true, PO:true, KO:true };
+var deck = [], current = null, answered = false;
+var stats = { ok:0, all:0, streak:0 };
+
+function shuffle(a){
+  for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function poolSize(){ return TASKS.filter(function(t){ return enabled[t.t]; }).length; }
+function refillDeck(){
+  deck = shuffle(TASKS.filter(function(t){ return enabled[t.t]; }).slice());
+  if (current && deck.length > 1 && deck[deck.length - 1] === current){
+    var x = deck.pop(); deck.unshift(x);
+  }
+}
+
+var $ = function(id){ return document.getElementById(id); };
+var ansButtons = Array.prototype.slice.call(document.querySelectorAll('.ans'));
+
+function renderMath(el){
+  if (window.renderMathInElement){
+    renderMathInElement(el, { delimiters:[{left:'$$', right:'$$', display:true}, {left:'$', right:'$', display:false}], throwOnError:false });
+  }
+}
+
+function nextTask(){
+  if (!deck.length) refillDeck();
+  current = deck.pop();
+  answered = false;
+  var done = poolSize() - deck.length;
+  $('task-counter').textContent = 'Úloha ' + done + ' / ' + poolSize();
+  $('task-text').innerHTML = current.text;
+  $('feedback').hidden = true;
+  $('btn-next').hidden = true;
+  ansButtons.forEach(function(b){
+    b.disabled = false;
+    b.classList.remove('right', 'wrong', 'dim');
+  });
+  var first = ansButtons.filter(function(b){ return !b.classList.contains('excluded'); })[0];
+  if (document.activeElement && document.activeElement.classList.contains('btn') && first) first.focus();
+}
+
+function answer(type){
+  if (answered) return;
+  answered = true;
+  var ok = type === current.t;
+  stats.all++;
+  if (ok){ stats.ok++; stats.streak++; } else { stats.streak = 0; }
+  updateStats();
+
+  ansButtons.forEach(function(b){
+    b.disabled = true;
+    var t = b.getAttribute('data-type');
+    if (t === current.t) b.classList.add('right');
+    else if (t === type) b.classList.add('wrong');
+    else b.classList.add('dim');
+  });
+
+  var info = TYPES[current.t];
+  var fb = $('feedback');
+  fb.className = 'feedback ' + (ok ? 'ok' : 'bad');
+  $('fb-headline').textContent = ok ? 'Správně — ' + info.name.toLowerCase() + '.' : 'Chyba. Správně je to ' + info.name.toLowerCase() + '.';
+  var crit = '<span class="crit">Záleží na pořadí: <b>' + (info.order ? 'ano' : 'ne') + '</b></span>' +
+             '<span class="crit">Prvky se opakují: <b>' + (info.rep ? 'ano' : 'ne') + '</b></span>';
+  if (current.t === 'PO') crit += '<span class="crit">Prvky: <b>' + current.el + '</b></span>';
+  $('fb-criteria').innerHTML = crit;
+  $('fb-why').innerHTML = current.why;
+  $('fb-formula').innerHTML = '$$' + formulaTex(current) + '$$';
+  fb.hidden = false;
+  renderMath(fb);
+  $('btn-next').hidden = false;
+  $('btn-next').focus();
+}
+
+function updateStats(){
+  $('st-ok').textContent = stats.ok;
+  $('st-all').textContent = stats.all;
+  $('st-streak').textContent = stats.streak;
+}
+
+/* ---------- nastavení typů ---------- */
+function buildChips(){
+  var row = $('type-chips');
+  TYPE_ORDER.forEach(function(t){
+    var c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'chip on';
+    c.setAttribute('data-type', t);
+    c.setAttribute('aria-pressed', 'true');
+    c.textContent = TYPES[t].name;
+    c.addEventListener('click', function(){
+      var on = !enabled[t];
+      var count = TYPE_ORDER.filter(function(x){ return enabled[x]; }).length;
+      if (!on && count <= 2) return; /* aspoň dva typy, aby bylo z čeho volit */
+      enabled[t] = on;
+      applySettings();
+    });
+    row.appendChild(c);
+  });
+}
+function applySettings(){
+  var count = 0;
+  Array.prototype.forEach.call(document.querySelectorAll('#type-chips .chip'), function(c){
+    var t = c.getAttribute('data-type');
+    c.classList.toggle('on', enabled[t]);
+    c.setAttribute('aria-pressed', enabled[t] ? 'true' : 'false');
+    if (enabled[t]) count++;
+  });
+  ansButtons.forEach(function(b){ b.classList.toggle('excluded', !enabled[b.getAttribute('data-type')]); });
+  $('set-summary').textContent = count === 6 ? 'všech 6 typů' : count + ' ze 6 typů';
+  refillDeck();
+  current = null;
+  nextTask();
+}
+
+/* ---------- události ---------- */
+ansButtons.forEach(function(b){
+  b.addEventListener('click', function(){ answer(b.getAttribute('data-type')); });
+});
+$('btn-next').addEventListener('click', nextTask);
+$('btn-hint').addEventListener('click', function(){
+  var box = $('hint-box'); box.hidden = !box.hidden;
+  this.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+  this.textContent = box.hidden ? 'Nápověda' : 'Skrýt nápovědu';
+});
+$('btn-all').addEventListener('click', function(){ TYPE_ORDER.forEach(function(t){ enabled[t] = true; }); applySettings(); });
+$('btn-reset').addEventListener('click', function(){ stats = { ok:0, all:0, streak:0 }; updateStats(); });
+
+function toggleSettings(){
+  var body = $('set-body'), head = $('set-toggle');
+  body.hidden = !body.hidden;
+  head.setAttribute('aria-expanded', body.hidden ? 'false' : 'true');
+}
+$('set-toggle').addEventListener('click', toggleSettings);
+$('set-toggle').addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggleSettings(); } });
+
+Array.prototype.forEach.call(document.querySelectorAll('.toptab'), function(b){
+  b.addEventListener('click', function(){
+    var tab = b.getAttribute('data-tab');
+    Array.prototype.forEach.call(document.querySelectorAll('.toptab'), function(x){
+      x.classList.toggle('on', x === b);
+      x.setAttribute('aria-selected', x === b ? 'true' : 'false');
+    });
+    $('tab-trenink').hidden = tab !== 'trenink';
+    $('tab-teorie').hidden = tab !== 'teorie';
+  });
+});
+
+/* klávesy 1–6 = odpověď, Enter = další úloha */
+document.addEventListener('keydown', function(e){
+  if ($('tab-trenink').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!answered && e.key >= '1' && e.key <= '6'){
+    var t = TYPE_ORDER[+e.key - 1];
+    if (enabled[t]) answer(t);
+  }
+});
+
+buildChips();
+applySettings();
+window.addEventListener('load', function(){ renderMath($('tab-teorie')); });
+</script>
+</body>
+</html>
